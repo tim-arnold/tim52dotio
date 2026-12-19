@@ -4,7 +4,7 @@ import styles from './not-found.module.scss';
 
 export default function NotFound() {
     return (
-        <div className={styles.notFound}>
+        <main id="main-content" tabIndex={-1} className={styles.notFound}>
             <div className={styles.cowContainer}>
                 <Image
                     src="/images/cow-fullwidth.webp"
@@ -26,11 +26,11 @@ export default function NotFound() {
 
                 <p>I hope you&apos;re proud of yourself, Curtis.</p>
 
-                <p>Were I you, I&apos;d head to the <Link href="/">homepage</Link>. It is, after all, only one of two
-                    pages. The second being the <Link href="/portfolio">portfolio</Link>.</p>
+                <p>Were I you, I&apos;d head to the <Link href="/">home</Link>, <Link href="/portfolio">portfolio</Link>,
+                    or <Link href="/services">services</Link> page.</p>
 
                 <p>Honestly, I&apos;m not even sure how you got here.</p>
             </div>
-        </div>
+        </main>
     );
 }

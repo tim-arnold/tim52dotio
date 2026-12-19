@@ -32,10 +32,10 @@ This is a Next.js 15.3 static site (output: 'export') built for Cloudflare Pages
 - Client-side only components using 'use client' directive for interactivity
 
 ### Deployment
-- Target branch: 'cow' (main deployment branch)
+- Target branch: `production` (pushing to it triggers a Cloudflare Pages build)
 - Platform: Cloudflare Pages
 - Build output: Static files in `/out` directory
-- `/out/evals/` (built from `Eval/web`) is gated by Cloudflare Access (email OTP) at the `tim52.io` zone, since it serves real client audit data — this is dashboard/zone config, not something in this repo
+- `/out/evals/` (built from `Eval/web`) is gated by Cloudflare Access at the `tim52.io` zone, since it serves real client audit data. Per-client paths (e.g. `/evals/firefly-tutoring`) get their own Access app with Microsoft or Google login for the client's email; see `docs/planning/cloudflare-zero-trust-client-oauth.md`. This is dashboard/zone config, not something in this repo
 
 ## Documentation
 

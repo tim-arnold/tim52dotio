@@ -30,11 +30,14 @@ export default function AskAI({ className }: AskAIProps) {
   const lastMessageRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   const scrollContainerToTop = useCallback(() => {
     if (containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
       const scrollTop = window.scrollY + rect.top - HEADER_HEIGHT;
-      window.scrollTo({ top: scrollTop, behavior: 'smooth' });
+      window.scrollTo({ top: scrollTop, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }
   }, []);
 
@@ -50,7 +53,7 @@ export default function AskAI({ className }: AskAIProps) {
       // Scroll with a small padding from top
       container.scrollTo({
         top: Math.max(0, scrollOffset - 16),
-        behavior: 'smooth'
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth'
       });
     }
   }, []);
@@ -62,6 +65,19 @@ export default function AskAI({ className }: AskAIProps) {
       setTimeout(scrollChatToLastMessage, 100);
     }
   }, [messages, scrollContainerToTop, scrollChatToLastMessage]);
+
+  // Restore focus to the input once loading finishes and it's no longer disabled.
+  // Skip the initial mount so the input isn't focused on page load.
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    if (!isLoading) {
+      inputRef.current?.focus();
+    }
+  }, [isLoading]);
 
   const sendMessage = async (content: string) => {
     if (!content.trim() || isLoading) return;
@@ -93,29 +109,38 @@ export default function AskAI({ className }: AskAIProps) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setIsLoading(false);
-      inputRef.current?.focus();
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     sendMessage(inputValue);
   };
 
   const handleSuggestedQuestion = (question: string) => {
+    if (isLoading) return;
     sendMessage(question);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
+      if (isLoading) return;
       sendMessage(inputValue);
     }
   };
 
   return (
     <div ref={containerRef} className={`${styles.askAI} ${className || ''}`}>
-      <div ref={chatContainerRef} className={styles.chatContainer}>
+      <div
+        ref={chatContainerRef}
+        className={styles.chatContainer}
+        role="log"
+        aria-live="polite"
+        aria-label="Conversation"
+        tabIndex={0}
+      >
         {messages.length === 0 ? (
           <div className={styles.welcome}>
             <p>What would you like to know about working together?</p>
@@ -174,7 +199,8 @@ export default function AskAI({ className }: AskAIProps) {
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Ask about working with Tim..."
-          disabled={isLoading}
+          readOnly={isLoading}
+          aria-disabled={isLoading}
           aria-label="Ask a question about working with Tim"
         />
         <button

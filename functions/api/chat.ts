@@ -1,5 +1,5 @@
 // Cloudflare Pages Function for AI chat
-import { SYSTEM_PROMPT, TIM_CONTEXT } from '../lib/ai-context';
+import { SYSTEM_PROMPT } from '../lib/ai-context';
 import { checkRateLimit, getClientIP } from '../lib/rate-limit';
 
 interface Message {
@@ -81,9 +81,6 @@ export async function onRequestPost(context: any) {
     const MAX_MESSAGES = 20;
     const trimmedMessages = messages.slice(-MAX_MESSAGES);
 
-    // Build the full system prompt with context
-    const fullSystemPrompt = `${SYSTEM_PROMPT}\n\n## Detailed Context\n\n${TIM_CONTEXT}`;
-
     // Call Anthropic API
     const anthropicResponse = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -95,7 +92,7 @@ export async function onRequestPost(context: any) {
       body: JSON.stringify({
         model: 'claude-haiku-4-5',
         max_tokens: 1024,
-        system: fullSystemPrompt,
+        system: SYSTEM_PROMPT,
         messages: trimmedMessages.map(msg => ({
           role: msg.role,
           content: msg.content,

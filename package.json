@@ -37,6 +37,7 @@
     "edge >= 91"
   ],
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/eslintrc": "^3",
     "@next/bundle-analyzer": "^15.1.8",
     "@playwright/test": "^1.52.0",

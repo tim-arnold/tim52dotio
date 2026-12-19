@@ -1,97 +1,61 @@
-import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
 
-test.describe('Accessibility Tests', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-  });
+const PAGES = ['/', '/portfolio', '/services', '/fit'];
 
-  test('should have proper heading hierarchy', async ({ page }) => {
-    const headings = await page.locator('h1, h2, h3, h4, h5, h6').all();
-    expect(headings.length).toBeGreaterThan(0);
-    
-    // Check that h1 exists
-    const h1 = await page.locator('h1').first();
-    await expect(h1).toBeVisible();
-  });
-
-  test('should have skip link functionality', async ({ page }) => {
-    const skipLink = page.getByText('Skip to main content');
-    await expect(skipLink).toBeInTheDocument();
-    
-    // Tab to focus the skip link
-    await page.keyboard.press('Tab');
-    await expect(skipLink).toBeFocused();
-    
-    // Press enter to activate skip link
-    await page.keyboard.press('Enter');
-    
-    // Main content should be focused
-    const mainContent = page.locator('#main-content');
-    await expect(mainContent).toBeFocused();
-  });
-
-  test('should have proper focus management in navigation', async ({ page }) => {
-    // Open menu with keyboard
-    await page.keyboard.press('Tab'); // Skip link
-    await page.keyboard.press('Tab'); // Logo
-    await page.keyboard.press('Tab'); // Hamburger button
-    await page.keyboard.press('Enter'); // Activate hamburger
-    
-    // First menu item should be focused
-    const firstMenuItem = page.getByRole('menuitem').first();
-    await expect(firstMenuItem).toBeFocused();
-    
-    // Escape should close menu and return focus to button
-    await page.keyboard.press('Escape');
-    const hamburgerButton = page.getByRole('button', { name: /menu/i });
-    await expect(hamburgerButton).toBeFocused();
-  });
-
-  test('should have proper aria labels and roles', async ({ page }) => {
-    // Check navigation has proper aria labels
-    const nav = page.getByRole('navigation', { name: 'Main navigation' });
-    await expect(nav).toBeInTheDocument();
-    
-    // Check sections have proper aria-labelledby
-    const heroSection = page.getByRole('banner');
-    await expect(heroSection).toHaveAttribute('aria-labelledby', 'hero-heading');
-    
-    // Check images have alt text
-    const images = await page.locator('img').all();
-    for (const img of images) {
-      await expect(img).toHaveAttribute('alt');
-    }
-  });
-
-  test('should work with keyboard-only navigation', async ({ page }) => {
-    // Tab through all interactive elements
-    const interactiveElements = await page.locator('a, button, [tabindex]:not([tabindex="-1"])').all();
-    
-    let tabCount = 0;
-    for (const element of interactiveElements) {
-      await page.keyboard.press('Tab');
-      tabCount++;
-      
-      // Verify element is focusable
-      const focused = await page.evaluate(() => document.activeElement?.tagName);
-      expect(focused).toBeTruthy();
-    }
-    
-    expect(tabCount).toBeGreaterThan(0);
-  });
-
-  test('should respect reduced motion preferences', async ({ page }) => {
-    // Set reduced motion preference
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.reload();
-    
-    // Check that animations are disabled
-    const animatedElements = await page.locator('.button').first();
-    const animationDuration = await animatedElements.evaluate(el => {
-      return window.getComputedStyle(el).animationDuration;
+for (const path of PAGES) {
+  test.describe(`page ${path}`, () => {
+    test.beforeEach(async ({ page }) => {
+      // Reduced motion keeps ScrollReveal from hiding sections mid-scan.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(path);
     });
-    
-    // Should be very short for reduced motion
-    expect(animationDuration).toBe('0.01s');
+
+    test('has no WCAG 2.2 AA axe violations', async ({ page }) => {
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .exclude('#turnstile-container-global')
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+
+    test('has exactly one h1', async ({ page }) => {
+      await expect(page.locator('h1')).toHaveCount(1);
+    });
   });
+}
+
+test('skip link moves focus to main content', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main-content')).toBeFocused();
+});
+
+test.describe('mobile menu', () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test('opens, focuses the first link, and closes on Escape', async ({ page }) => {
+    await page.goto('/');
+    const toggle = page.locator('button[aria-controls="mobile-menu"]');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#mobile-menu').getByRole('link', { name: 'Work' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+  });
+});
+
+test('drawings render finished under reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const offsets = await page
+    .locator('svg[data-draft] path')
+    .evaluateAll((paths) => paths.map((p) => (p as SVGPathElement).style.strokeDashoffset));
+  expect(offsets.length).toBeGreaterThan(0);
+  for (const offset of offsets) {
+    expect(['', '0', '0px']).toContain(offset);
+  }
 });

@@ -3,11 +3,37 @@
 }
 
 .header {
+  position: relative;
   padding: clamp(3rem, 8vw, 6rem) 0 clamp(2rem, 5vw, 4rem);
+
+  // At the drawing's staticBelow (1000) and up, leave room for the 12-row drawing plus some scroll for it
+  // to finish drafting and hold before the card grid reaches it and it fades.
+  @media (min-width: 1000px) {
+    min-height: calc(var(--grid-cell) * 22);
+  }
+}
+
+// Placeholder for the abstract drawing, right-anchored in the header like the home hero's.
+// Scoped under .header so it outranks Draft.module.scss's `.draft { position: relative }`.
+.header .headerDraft {
+  position: absolute;
+  top: calc(var(--grid-cell) * 2);
+  right: calc(var(--grid-cell) * 2);
+
+  // Matches the drawing's staticBelow (1000): static, faint, below the intro.
+  @media (max-width: 999px) {
+    position: static;
+    opacity: 0.5;
+  }
 }
 
 .title {
   font-size: clamp(2.5rem, 6vw, 4.5rem);
+
+  // From the drawing's staticBelow (1000) until the drawing clears it on its own, keep the title beside it.
+  @media (min-width: 1000px) and (max-width: 1199px) {
+    font-size: 5vw;
+  }
 }
 
 .intro {
@@ -15,6 +41,11 @@
   margin-top: 1rem;
   color: var(--fg-muted);
   font-size: 1.125rem;
+
+  // At the drawing's staticBelow (1000) and up, wrap before the drawing (18 cells wide, 2 from the edge).
+  @media (min-width: 1000px) {
+    max-width: min(36rem, calc(100vw - var(--grid-cell) * 21 - var(--gutter)));
+  }
 }
 
 .grid {

@@ -73,6 +73,14 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     await expect.poll(opacityOf(services)).toBeGreaterThan(0.95);
   });
 
+  test('/portfolio stages one drawing besides the contact one at 1440', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/portfolio');
+    const drawings = page.locator('body > svg[data-draft]');
+    await expect(drawings).toHaveCount(2);
+    await expect(page.locator('svg[data-draft]')).toHaveCount(2);
+  });
+
   test('at 375 wide, drawings stay inline', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');

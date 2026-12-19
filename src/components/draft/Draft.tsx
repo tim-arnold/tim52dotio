@@ -113,7 +113,8 @@ export default function Draft({
     const svg = svgRef.current;
     if (!staged || !root || !svg) return;
 
-    const section = root.closest('section') ?? root;
+    // The drawing's own block: its section, or a page header such as /portfolio's.
+    const section = root.closest<HTMLElement>('section, header') ?? root;
     const header = document.querySelector<HTMLElement>('[data-site-header]');
     const isHero = loadStep > 0;
     // `target` is the scroll-derived drafting progress; `shown` eases toward it (see approach()).

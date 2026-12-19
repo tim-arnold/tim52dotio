@@ -11,8 +11,14 @@ export default function ScrollReveal() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const targets = Array.from(
+    const allTargets = Array.from(
       document.querySelectorAll<HTMLElement>(SELECTOR)
+    );
+
+    // Elements already in the viewport at mount should never hide or flash;
+    // only reveal the ones that start below the fold.
+    const targets = allTargets.filter(
+      (el) => el.getBoundingClientRect().top >= window.innerHeight
     );
 
     for (const el of targets) {

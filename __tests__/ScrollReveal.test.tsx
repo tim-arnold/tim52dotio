@@ -18,6 +18,10 @@ function setReducedMotion(reduce: boolean) {
 
 function mountPage() {
   document.body.innerHTML = '<main><section id="s"></section></main><section id="contact"></section>';
+  // Simulate elements starting below the fold, as they would for most content.
+  for (const el of document.querySelectorAll<HTMLElement>('section')) {
+    el.getBoundingClientRect = () => ({ top: window.innerHeight + 100 } as DOMRect);
+  }
 }
 
 describe('ScrollReveal', () => {
@@ -35,5 +39,19 @@ describe('ScrollReveal', () => {
     render(<ScrollReveal />);
     expect(document.getElementById('s')!.style.opacity).toBe('');
     expect(document.getElementById('contact')!.style.opacity).toBe('');
+  });
+
+  it('never hides an element already in the viewport at mount', () => {
+    setReducedMotion(false);
+    mountPage();
+    const aboveFold = document.getElementById('s')!;
+    aboveFold.getBoundingClientRect = () => ({ top: 0 } as DOMRect);
+    const belowFold = document.getElementById('contact')!;
+    belowFold.getBoundingClientRect = () => ({ top: window.innerHeight + 100 } as DOMRect);
+
+    render(<ScrollReveal />);
+
+    expect(aboveFold.style.opacity).toBe('');
+    expect(belowFold.style.opacity).toBe('0');
   });
 });

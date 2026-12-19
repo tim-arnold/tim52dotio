@@ -12,11 +12,11 @@ interface AskAIProps {
   className?: string;
 }
 
-const SUGGESTED_QUESTIONS = [
-  "Tell me about Tim's WordPress expertise",
-  "What's Tim's experience with AI development?",
-  "How has Tim led tech teams at agencies?",
-];
+export const SUGGESTED_QUESTIONS = [
+  'What does a fractional technology director do for a nonprofit?',
+  'Have you worked with advocacy organizations?',
+  'What happens in a website audit?',
+] as const;
 
 const HEADER_HEIGHT = 80; // Account for sticky header
 
@@ -118,7 +118,7 @@ export default function AskAI({ className }: AskAIProps) {
       <div ref={chatContainerRef} className={styles.chatContainer}>
         {messages.length === 0 ? (
           <div className={styles.welcome}>
-            <p>What would you like to know?</p>
+            <p>What would you like to know about working together?</p>
             <div className={styles.suggestedQuestions}>
               <p className={styles.suggestedLabel}>Try asking:</p>
               {SUGGESTED_QUESTIONS.map((question, index) => (
@@ -173,9 +173,9 @@ export default function AskAI({ className }: AskAIProps) {
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask a question..."
+          placeholder="Ask about working with Tim..."
           disabled={isLoading}
-          aria-label="Ask a question about Tim"
+          aria-label="Ask a question about working with Tim"
         />
         <button
           type="submit"

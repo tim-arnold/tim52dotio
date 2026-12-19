@@ -3,12 +3,14 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
-const SELECTOR = 'main section, main header, main article, #footer';
+const SELECTOR = 'main section, main header, #contact';
 
 export default function ScrollReveal() {
   const pathname = usePathname();
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
     const targets = Array.from(
       document.querySelectorAll<HTMLElement>(SELECTOR)
     );

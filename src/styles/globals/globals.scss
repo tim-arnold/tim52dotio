@@ -18,21 +18,6 @@
   --gutter: clamp(1rem, 4vw, 2.5rem);
   --section-space: clamp(4rem, 10vw, 8rem);
 
-  /* Legacy aliases for modules not yet restyled. Removed in Task 13. */
-  --background: var(--bg);
-  --foreground: var(--fg);
-  --text-primary: var(--fg);
-  --text-secondary: var(--fg-muted);
-  --color-primary: var(--accent);
-  --color-primary-dark: var(--accent);
-  --color-focus: var(--accent);
-  --primary: var(--accent);
-  --border-color: var(--line);
-  --background-dark: var(--bg);
-  --primary-dark: var(--bg);
-  --background-rgb: 29, 26, 25;
-  --foreground-rgb: 255, 255, 255;
-
   color-scheme: dark;
 }
 

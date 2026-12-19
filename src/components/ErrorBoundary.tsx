@@ -43,8 +43,8 @@ export default class ErrorBoundary extends Component<Props, State> {
                     style={{
                         padding: '2rem',
                         textAlign: 'center',
-                        backgroundColor: 'var(--background)',
-                        color: 'var(--foreground)',
+                        backgroundColor: 'var(--bg)',
+                        color: 'var(--fg)',
                         border: '2px solid var(--accent)',
                         borderRadius: '8px',
                         margin: '1rem',
@@ -60,7 +60,7 @@ export default class ErrorBoundary extends Component<Props, State> {
                             fontSize: '0.8rem',
                             marginTop: '0.5rem',
                             padding: '0.5rem',
-                            backgroundColor: 'var(--background-dark)',
+                            backgroundColor: 'var(--bg)',
                             borderRadius: '4px'
                         }}>
                             {this.state.error?.toString()}
@@ -71,8 +71,8 @@ export default class ErrorBoundary extends Component<Props, State> {
                         style={{
                             marginTop: '1rem',
                             padding: '0.5rem 1rem',
-                            backgroundColor: 'var(--primary)',
-                            color: 'var(--text-dark)',
+                            backgroundColor: 'var(--accent)',
+                            color: 'var(--on-accent)',
                             border: 'none',
                             borderRadius: '4px',
                             cursor: 'pointer',

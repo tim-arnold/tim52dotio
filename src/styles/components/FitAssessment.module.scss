@@ -16,7 +16,7 @@
     width: 100%;
     min-height: 220px;
     padding: 0.9rem 1rem;
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.4);
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.03);
     color: var(--fg);
@@ -114,7 +114,7 @@
 
 .section,
 .recommendation {
-  h4 {
+  h2 {
     margin-bottom: 0.5rem;
     font-size: 1rem;
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import styles from '../styles/components/FitAssessment.module.scss';
 
 interface FitVerdict {
@@ -38,6 +38,13 @@ export default function FitAssessment({ className }: FitAssessmentProps) {
   const [assessment, setAssessment] = useState<FitVerdict | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (assessment) {
+      resultRef.current?.focus();
+    }
+  }, [assessment]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,7 +118,7 @@ export default function FitAssessment({ className }: FitAssessmentProps) {
           </button>
         </form>
       ) : (
-        <div className={styles.result}>
+        <div className={styles.result} ref={resultRef} tabIndex={-1}>
           <div className={`${styles.verdict} ${styles[verdictConfig?.className || '']}`}>
             <span className={styles.verdictEmoji}>{verdictConfig?.emoji}</span>
             <span className={styles.verdictLabel}>{verdictConfig?.label}</span>
@@ -123,7 +130,7 @@ export default function FitAssessment({ className }: FitAssessmentProps) {
 
           {assessment.strengths.length > 0 && (
             <div className={styles.section}>
-              <h4>Where Tim Would Add Value</h4>
+              <h2>Where Tim Would Add Value</h2>
               <ul>
                 {assessment.strengths.map((strength, index) => (
                   <li key={index}>{strength}</li>
@@ -134,7 +141,7 @@ export default function FitAssessment({ className }: FitAssessmentProps) {
 
           {assessment.gaps.length > 0 && (
             <div className={styles.section}>
-              <h4>Gaps to Consider</h4>
+              <h2>Gaps to Consider</h2>
               <ul>
                 {assessment.gaps.map((gap, index) => (
                   <li key={index}>{gap}</li>
@@ -144,7 +151,7 @@ export default function FitAssessment({ className }: FitAssessmentProps) {
           )}
 
           <div className={styles.recommendation}>
-            <h4>Recommendation</h4>
+            <h2>Recommendation</h2>
             <p>{assessment.recommendation}</p>
           </div>
 

@@ -46,7 +46,7 @@ export default function AboutStats() {
               </div>
             ))}
           </dl>
-          <p className={styles.footnote}>* The other 0.1% keeps the lights on.</p>
+          <p className={styles.footnote}>* We can't all be perfect all the time.</p>
         </div>
       </div>
     </section>

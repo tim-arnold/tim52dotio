@@ -48,7 +48,7 @@ describe('AboutStats', () => {
     expect(screen.getByText('20+')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(screen.getByText('99.9%')).toBeInTheDocument();
-    expect(screen.getByText('* The other 0.1% keeps the lights on.')).toBeInTheDocument();
+    expect(screen.getByText('* We can't all be perfect all the time.')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Tim Arnold' })).toBeInTheDocument();
   });
 });

@@ -90,8 +90,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-      <html lang="en" suppressHydrationWarning={true}>
-      <body className={archivo.variable}>
+      <html lang="en" className={archivo.variable} suppressHydrationWarning={true}>
+      <body>
       <div className="plan-grid" aria-hidden="true" />
       <ErrorBoundary>
         <ScrollReveal />

@@ -47,3 +47,7 @@ next-env.d.ts
 
 # playwright
 .playwright-mcp/
+
+# Brainstorm companion and Playwright scratch
+.superpowers/
+.playwright-mcp/

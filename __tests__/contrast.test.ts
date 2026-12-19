@@ -36,4 +36,9 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
   it('rejects malformed hex', () => {
     expect(() => hexToRgb('#12')).toThrow('Invalid hex color');
   });
+
+  it('form field border (rgba(255,255,255,.4)) on background clears 3:1', () => {
+    const ratio = contrastRatio(blend(fg, 0.4, bg), bg);
+    expect(ratio).toBeGreaterThanOrEqual(3);
+  });
 });

@@ -1,0 +1,44 @@
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  padding: 2.25rem 0;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 6rem;
+
+  &:target {
+    border-top-color: var(--accent);
+  }
+
+  @media (max-width: 767px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.number {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--accent);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+}
+
+.title {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.tagline {
+  margin-top: 0.6rem;
+  color: var(--fg-faint);
+  font-style: italic;
+}
+
+.bullets {
+  padding-left: 1.1rem;
+  color: var(--fg-muted);
+  line-height: 1.8;
+
+  li::marker {
+    color: var(--accent);
+  }
+}

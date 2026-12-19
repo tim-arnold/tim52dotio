@@ -1,0 +1,19 @@
+.page {
+  padding-bottom: var(--section-space);
+}
+
+.intro {
+  padding: clamp(3rem, 8vw, 6rem) 0 clamp(2rem, 5vw, 4rem);
+}
+
+.title {
+  max-width: 14ch;
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+}
+
+.lede {
+  max-width: 40rem;
+  margin-top: 1.25rem;
+  color: var(--fg-muted);
+  font-size: 1.125rem;
+}

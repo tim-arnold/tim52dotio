@@ -1,198 +1,32 @@
-'use client';
+import ServiceRow from '@/components/ServiceRow';
+import { getServiceCards } from '@/lib/sanity.queries';
+import styles from './services.module.scss';
 
-import { useEffect } from 'react';
+export default async function ServicesPage() {
+  const services = await getServiceCards();
 
-declare global {
-    interface Window {
-        servicesConsoleLogged?: boolean;
-    }
-}
-import styles from '../../styles/components/services.module.scss';
-import ParallaxSection from '../../components/ParallaxSection';
-import ParallaxElement from '../../components/ParallaxElement';
-import StaggeredFeatures from '../../components/StaggeredFeatures';
-import Link from 'next/link';
-
-export default function Services() {
-    // Fun console message for curious developers
-    useEffect(() => {
-        if (!window.servicesConsoleLogged) {
-            console.log(`
-    🐄 Services page loaded! 🐄
-
-    Looking for a Fractional Director of Technology who can:
-    • Lead your tech team with empathy and expertise
-    • Navigate complex projects without losing their mind
-    • Actually understand what nonprofits need
-    • Make decisions that don't make you want to hide under your desk
-
-    📧 Let's talk: tim@tim52.io
-        `);
-            window.servicesConsoleLogged = true;
-        }
-    }, []);
-
-    return (
-        <div className={styles.page}>
-            <main id="main-content">
-                {/* Main Services Overview */}
-                <ParallaxSection
-                    id="what-i-do"
-                    backgroundColor="var(--background-dark)"
-                    height="auto"
-                    minHeight="100vh"
-                    className={styles.overviewSection}
-                    role="region"
-                    aria-labelledby="overview-heading"
-                >
-                    <div className={styles.overviewContent}>
-                        <ParallaxElement speed={0.3} direction="right" className={styles.overviewText}>
-                            <h2 id="overview-heading">Fractional Director of Technology</h2>
-                            <p>
-                                I help progressive nonprofit organizations wrangle technology without losing their minds (or their values).
-                            </p>
-                            <p>
-                                After 25+ years building websites and leading tech teams at agencies serving nonprofits,
-                                I know what works, what doesn&apos;t, and what makes people want to throw their computers out the window.
-                            </p>
-                            <p>
-                                <em>Spoiler alert: Iit&apos;s almost always the tech that is the problem, not the people.</em>
-                            </p>
-                            <p><strong>&ldquo;Fractional Director of Technology&rdquo;</strong> is a fancy way of saying
-                            I do the tech leadership stuff without requiring you to pay for a full-time salary, benefits, and my questionable tea brewing habits (I sometimes put 2 or 3 bags in a cup to brew).</p>
-                        </ParallaxElement>
-                    </div>
-                    <ParallaxElement speed={0.6}>
-                        <div className={styles.heroCtas}>
-                            <Link href="#services-detail" className="button">The Details</Link>
-                        </div>
-                    </ParallaxElement>
-                </ParallaxSection>
-
-                {/* Detailed Services */}
-                <ParallaxSection
-                    id="services-detail"
-                    speed={0.3}
-                    height="auto"
-                    minHeight="100vh"
-                    backgroundColor="var(--background-dark)"
-                    className={styles.servicesSection}
-                    role="region"
-                    aria-labelledby="services-detail-heading"
-                >
-                    <div className={styles.servicesContent}>
-                        <ParallaxElement speed={-0.3} amplify={1.5}>
-                            <h2 id="services-detail-heading">How I Can Help Your Organization</h2>
-                        </ParallaxElement>
-
-                        <StaggeredFeatures className={styles.servicesList}>
-                            <div className={styles.serviceCard}>
-                                <h3>Technology Leadership &amp; Strategy</h3>
-                                <ul>
-                                    <li>Overall direction of web tech initiatives</li>
-                                    <li>Technology roadmap development</li>
-                                    <li>Budget planning and resource allocation</li>
-                                    <li>Vendor evaluation and selection</li>
-                                    <li>Internal technical audits</li>
-                                </ul>
-                                <p><em>Translation: I help make the big tech decisions and put them into practice.</em></p>
-                            </div>
-
-                            <div className={styles.serviceCard}>
-                                <h3>Team Management &amp; Development</h3>
-                                <ul>
-                                    <li>Managing development teams (Junior Developers all the way up to Tech Leads and Directors)</li>
-                                    <li>Hiring and vetting technical talent</li>
-                                    <li>Performance management with empathy</li>
-                                    <li>Process improvement and team culture building</li>
-                                    <li>Training and professional development</li>
-                                </ul>
-                                <p><em>Because good people deserve good management, not just &ldquo;figuring it out.&rdquo;</em></p>
-                            </div>
-
-                            <div className={styles.serviceCard}>
-                                <h3>Business Development &amp; Sales Support</h3>
-                                <ul>
-                                    <li>Technical sales pursuit support</li>
-                                    <li>Proposal writing and technical scoping</li>
-                                    <li>Client consultation on technical requirements</li>
-                                    <li>Competitive analysis and positioning</li>
-                                </ul>
-                                <p><em>I can talk to clients without making them wish they&apos;d never asked about &ldquo;the tech stuff.&rdquo;</em></p>
-                            </div>
-
-                            <div className={styles.serviceCard}>
-                                <h3>Web Development &amp; Technical Execution</h3>
-                                <ul>
-                                    <li>Full-stack web development (25+ years experience)</li>
-                                    <li>Accessibility and performance optimization</li>
-                                    <li>CMS implementation and customization</li>
-                                    <li>Modern frontend frameworks and tools</li>
-                                    <li>Server administration and DevOps</li>
-                                </ul>
-                                <p><em>I still write code because I actually like it, and I&apos;m pretty good at it too.</em></p>
-                            </div>
-
-                            <div className={styles.serviceCard}>
-                                <h3>Systems Administration &amp; Operations</h3>
-                                <ul>
-                                    <li>Google Workspace administration</li>
-                                    <li>Task tracking tools (Jira, Monday.com, etc.)</li>
-                                    <li>Version control systems (GitLab, GitHub)</li>
-                                    <li>Security audits and compliance</li>
-                                    <li>Backup and disaster recovery planning</li>
-                                </ul>
-                                <p><em>The boring but essential stuff that keeps everything running smoothly.</em></p>
-                            </div>
-
-                            <div className={styles.serviceCard}>
-                                <h3>Progressive Nonprofit Specialization</h3>
-                                <ul>
-                                    <li>Deep understanding of nonprofit organizational culture</li>
-                                    <li>Experience with progressive political campaigns and advocacy</li>
-                                    <li>Sensitivity to budget constraints and mission alignment</li>
-                                    <li>Knowledge of nonprofit-specific compliance requirements</li>
-                                    <li>Understanding of accessibility as a social justice issue</li>
-                                </ul>
-                                <p><em>I get it. Your mission matters more than the latest JavaScript framework.</em></p>
-                            </div>
-                        </StaggeredFeatures>
-                    </div>
-                    <ParallaxElement speed={0.6}>
-                        <div className={styles.heroCtas}>
-                            <Link href="#contact" className="button">Let&apos;s Work Together</Link>
-                        </div>
-                    </ParallaxElement>
-                </ParallaxSection>
-
-                {/* Contact/CTA Section */}
-                <ParallaxSection
-                    id="contact"
-                    backgroundColor="var(--primary-dark)"
-                    height="100vh"
-                    className={styles.contactSection}
-                    role="region"
-                    aria-labelledby="contact-heading"
-                >
-                    <div className={styles.contactContent}>
-                        <ParallaxElement speed={0.3}>
-                            <h2 id="contact-heading">Ready to Stop Wrestling with Technology?</h2>
-                        </ParallaxElement>
-
-                        <ParallaxElement speed={0.5}>
-                            <div className={styles.contactText}>
-                                <p>Whether you need someone to lead your tech team, build your website, or just figure out why nothing works the way it&apos;s supposed to, I&apos;m here to help.</p>
-                                <p><strong>Currently available for fractional or project-based work.</strong></p>
-                                <div className={styles.contactLinks}>
-                                    <Link href="#footer" className="button">Get In Touch</Link>
-                                    <Link href="/portfolio" className="button secondary button-right">See My Work</Link>
-                                </div>
-                            </div>
-                        </ParallaxElement>
-                    </div>
-                </ParallaxSection>
-
-            </main>
+  return (
+    <main id="main-content" tabIndex={-1} className={styles.page}>
+      <header className={`${styles.intro} grid-paper`}>
+        <div className="container">
+          <p className="pill">Fractional Director of Technology</p>
+          <h1 className={styles.title}>Tech leadership without the full-time salary.</h1>
+          <p className={styles.lede}>
+            I help progressive nonprofits wrangle technology without losing their minds, or their values.
+            Fractional means you get experienced technology leadership for the hours you need, without paying
+            for a full-time salary, benefits, and my questionable tea habits. Spoiler: it&apos;s almost always the
+            tech that&apos;s the problem, not the people.
+          </p>
         </div>
-    );
+      </header>
+
+      {services.length > 0 && (
+        <section className="container" aria-label="Services">
+          {services.map((service, index) => (
+            <ServiceRow key={service._id} service={service} index={index} />
+          ))}
+        </section>
+      )}
+    </main>
+  );
 }

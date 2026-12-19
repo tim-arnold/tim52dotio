@@ -1,9 +1,9 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: "Services - Fractional Director of Technology",
-  description: "Professional technology leadership services for progressive nonprofits. 25+ years experience managing development teams, technical strategy, web development, and systems administration.",
-  keywords: ["fractional CTO", "technology leadership", "nonprofit technology", "web development", "team management", "technical strategy", "progressive nonprofit", "accessibility", "performance", "Tim Arnold"],
+  title: "Services",
+  description: "Fractional technology leadership for nonprofits: technology strategy, web development, AI strategy, website audits, tech stack evaluations, and systems operations.",
+  keywords: ["fractional director of technology", "nonprofit technology", "technology strategy", "website audit", "tech stack evaluation", "nonprofit web development", "Tim Arnold"],
 };
 
 export default function ServicesLayout({

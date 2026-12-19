@@ -22,7 +22,7 @@ export default function Hero() {
         drawing={heroDrawing}
         loadStep={HERO_LOAD_STEP}
         side="right"
-        staticBelow={1200}
+        staticBelow={1000}
         className={styles.heroDraft}
       />
     </section>

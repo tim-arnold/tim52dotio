@@ -195,7 +195,8 @@ const SMOOTH_EPSILON = 0.001;
 export function approach(current: number, target: number, dt: number): number {
   const gap = target - current;
   if (Math.abs(gap) < SMOOTH_EPSILON) return target;
-  if (dt <= 0) return current;
+  // A missing, non-finite, or negative dt (e.g. a rAF shim without timestamps) counts as no time passed.
+  if (!Number.isFinite(dt) || dt <= 0) return current;
   const step = Math.max(Math.abs(gap) * (1 - Math.exp(-dt / SMOOTH_SECONDS)), SMOOTH_MIN_RATE * dt);
   if (step >= Math.abs(gap) - SMOOTH_EPSILON) return target;
   return current + Math.sign(gap) * step;

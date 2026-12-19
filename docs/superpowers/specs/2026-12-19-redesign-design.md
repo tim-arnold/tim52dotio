@@ -84,13 +84,13 @@ A reusable engine that draws a line diagram on the plan-paper grid as the user s
 ### Interface
 
 ```tsx
-<Draft drawing={heroWireframe} side="right" loadStep={0.22} staticBelow={1200} />
+<Draft drawing={heroWireframe} side="right" loadStep={0.22} staticBelow={1000} />
 ```
 
 - `drawing`: data only. An array of routes, each `{ points: [col, row][], window: [start, end] }` with `window` in 0–1 timeline units. Helpers `rect()` and `line()` build routes.
 - `side`: `"left" | "right"`, which side of the section the drawing occupies.
 - `loadStep`: fraction of the timeline that plays once on page load (hero `0.22`, sections `0`).
-- `staticBelow`: viewport width below which the drawing stays static and inline (hero `1200`, sections default `1024`, where `.split` stacks). CSS static breakpoints match these numbers.
+- `staticBelow`: viewport width below which the drawing stays static and inline (hero `1000`, where it may sit partly under the copy until about 1300px; sections default `1024`, where `.split` stacks). CSS static breakpoints match these numbers.
 
 ### Files
 

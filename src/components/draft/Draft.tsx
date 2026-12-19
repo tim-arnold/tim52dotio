@@ -156,7 +156,9 @@ export default function Draft({
     // Eases `shown` toward `target` on rAF; runs only while they differ, so nothing ticks while idle.
     let smoothRaf = 0;
     let last = 0;
-    const smooth = (now: number) => {
+    const smooth = (stamp: number) => {
+      // Fall back to performance.now() if a rAF shim passes no timestamp, so time always advances.
+      const now = Number.isFinite(stamp) ? stamp : performance.now();
       state.shown = approach(state.shown, state.target, Math.max(0, now - last) / 1000);
       last = now;
       draw();

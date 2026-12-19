@@ -253,6 +253,12 @@ describe('drafting smoothing', () => {
     expect(frames).toBeLessThan(180);
   });
 
+  it('treats a missing, non-finite, or negative dt as no time passed', () => {
+    for (const dt of [NaN, Infinity, -Infinity, -0.5]) {
+      expect(approach(0.2, 0.7, dt)).toBe(0.2);
+    }
+  });
+
   it('returns the target when already there or when no time has passed', () => {
     expect(approach(0.5, 0.5, 0.016)).toBe(0.5);
     expect(approach(0.2, 0.7, 0)).toBe(0.2);

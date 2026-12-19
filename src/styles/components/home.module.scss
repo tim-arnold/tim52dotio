@@ -5,7 +5,8 @@
   min-height: min(100svh - 5rem, 52rem);
   padding: clamp(3rem, 8vw, 6rem) var(--gutter);
 
-  @media (max-width: 1199px) {
+  // Matches Hero's staticBelow (1000): below it, the drawing stacks under the copy.
+  @media (max-width: 999px) {
     flex-direction: column;
     align-items: stretch;
   }
@@ -23,8 +24,8 @@
   max-width: 12ch;
   font-size: clamp(2.5rem, 7vw, 5.5rem);
 
-  // At Hero's staticBelow (1200) and up, the staged drawing sits beside the heading; keep them apart.
-  @media (min-width: 1200px) {
+  // At Hero's staticBelow (1000) and up, the staged drawing sits beside the heading; keep them apart.
+  @media (min-width: 1000px) {
     font-size: clamp(2.5rem, 6vw, 5.5rem);
   }
 }
@@ -34,6 +35,13 @@
   margin: 1.25rem 0 2rem;
   color: var(--fg-muted);
   font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+
+  // At Hero's staticBelow (1000) and up, wrap the lead before the staged drawing, which is 18 cells wide
+  // and 2 cells from the right edge, so its markers never land on this text. The heading may overlap the
+  // frame's left edge slightly near 1000px; it renders above the drawing.
+  @media (min-width: 1000px) {
+    max-width: min(34rem, calc(100vw - var(--grid-cell) * 21 - var(--gutter)));
+  }
 }
 
 // Placeholder for the hero drawing. On the fixed stage, Draft snaps the drawing to the viewport grid.
@@ -43,8 +51,8 @@
   top: calc(var(--grid-cell) * 4);
   right: calc(var(--grid-cell) * 2);
 
-  // Matches Hero's staticBelow (1200).
-  @media (max-width: 1199px) {
+  // Matches Hero's staticBelow (1000).
+  @media (max-width: 999px) {
     position: static;
     margin-top: 3rem;
     opacity: 0.5;

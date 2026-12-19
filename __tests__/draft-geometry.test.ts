@@ -1,4 +1,5 @@
 import {
+  bandProgress,
   GRID_CELL,
   line,
   pathData,
@@ -6,6 +7,9 @@ import {
   pointAt,
   rect,
   routeFrame,
+  snap,
+  stageFrame,
+  stageTop,
   timeline,
   toPixels,
   windowProgress,
@@ -70,5 +74,84 @@ describe('draft geometry', () => {
     expect(middle.visible).toBe(true);
 
     expect(routeFrame(route, 1)).toEqual({ length: 112, dashOffset: 0, marker: [112, 0], visible: true });
+  });
+});
+
+describe('fixed stage math', () => {
+  it('snaps to whole grid cells', () => {
+    expect(snap(41)).toBe(28);
+    expect(snap(43)).toBe(56);
+    expect(snap(41, GRID_CELL, 'ceil')).toBe(56);
+    expect(snap(55, GRID_CELL, 'floor')).toBe(28);
+    expect(snap(25, 10)).toBe(30);
+  });
+
+  it('measures how far a moving edge has travelled through a band', () => {
+    expect(bandProgress(700, 600, 300)).toBe(0);
+    expect(bandProgress(450, 600, 300)).toBeCloseTo(0.5);
+    expect(bandProgress(100, 600, 300)).toBe(1);
+    // A zero-length band is a step at its position.
+    expect(bandProgress(301, 300, 300)).toBe(0);
+    expect(bandProgress(300, 300, 300)).toBe(1);
+  });
+
+  it('stages a drawing where its placeholder sits once its section reaches the header, on a grid line', () => {
+    // Section padding of 128px above the placeholder: 72 + 128 = 200, snapped down the page to 224.
+    expect(stageTop(900, 364, 72, 128)).toBe(224);
+    // Pulled up to fit a short viewport, but never closer than one cell to the header.
+    expect(stageTop(560, 364, 72, 128)).toBe(168);
+    expect(stageTop(400, 364, 72, 128)).toBe(112);
+    expect(stageTop(900, 364, 72, 0)).toBe(112);
+  });
+
+  const stage = { stageTop: 280, stageBottom: 644, headerBottom: 72 };
+
+  it('hero: fully visible, drafts as the hero scrolls, and fades as the next content block crosses the stage', () => {
+    const hero = { ...stage, heroHeight: 820 };
+    // Next content block starts 948px below the hero top.
+    expect(stageFrame({ ...hero, ownTop: 72, nextTop: 1020 })).toEqual({ scroll: 0, opacity: 1 });
+    // Drafting ends at the fade start (644 - 948 = -304), which comes before half gone (-410).
+    const nearFade = stageFrame({ ...hero, ownTop: -304, nextTop: 644 });
+    expect(nearFade.scroll).toBe(1);
+    expect(nearFade.opacity).toBe(1);
+    const mid = stageFrame({ ...hero, ownTop: -486, nextTop: 462 });
+    expect(mid.opacity).toBeCloseTo(0.5);
+    expect(stageFrame({ ...hero, ownTop: -700, nextTop: 248 }).opacity).toBe(0);
+  });
+
+  it('hero: drafts by half gone when the next block is far away', () => {
+    const hero = { ...stage, heroHeight: 820 };
+    expect(stageFrame({ ...hero, ownTop: -205, nextTop: 2000 }).scroll).toBeCloseTo(0.5);
+    expect(stageFrame({ ...hero, ownTop: -410, nextTop: 2000 }).scroll).toBe(1);
+  });
+
+  it('section: fades in and starts drafting as its top crosses the stage', () => {
+    const before = stageFrame({ ...stage, ownTop: 700, nextTop: null });
+    expect(before).toEqual({ scroll: 0, opacity: 0 });
+    const mid = stageFrame({ ...stage, ownTop: 462, nextTop: null });
+    expect(mid.opacity).toBeCloseTo(0.5);
+    expect(mid.scroll).toBeGreaterThan(0);
+    expect(mid.scroll).toBeLessThan(1);
+  });
+
+  it('section: finishes drafting at stageTop minus the stage height, or the header, whichever comes first', () => {
+    // stageTop - band = 280 - 364 = -84; header (72) is reached first.
+    expect(stageFrame({ ...stage, ownTop: 72, nextTop: null })).toEqual({ scroll: 1, opacity: 1 });
+    const tall = { stageTop: 400, stageBottom: 500, headerBottom: 72 };
+    expect(stageFrame({ ...tall, ownTop: 300, nextTop: null }).scroll).toBe(1);
+    expect(stageFrame({ ...tall, ownTop: 301, nextTop: null }).scroll).toBeLessThan(1);
+  });
+
+  it('section: always finishes drafting before it starts fading out', () => {
+    // Next content block 300px below the section top: fade starts when ownTop = 644 - 300 = 344.
+    expect(stageFrame({ ...stage, ownTop: 344, nextTop: 644 }).scroll).toBe(1);
+    expect(stageFrame({ ...stage, ownTop: 345, nextTop: 645 }).scroll).toBeLessThan(1);
+  });
+
+  it('section: crossfades out as the next content block crosses the stage', () => {
+    expect(stageFrame({ ...stage, ownTop: -500, nextTop: 462 }).opacity).toBeCloseTo(0.5);
+    expect(stageFrame({ ...stage, ownTop: -700, nextTop: 200 }).opacity).toBe(0);
+    // The last drawing on a page holds.
+    expect(stageFrame({ ...stage, ownTop: -700, nextTop: null }).opacity).toBe(1);
   });
 });

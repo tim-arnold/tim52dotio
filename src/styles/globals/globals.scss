@@ -43,7 +43,6 @@ html.menu-open {
 body {
   max-width: 100vw;
   color: var(--fg);
-  background: var(--bg);
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.6;
@@ -171,24 +170,18 @@ main:focus {
   }
 }
 
-/* Plan-paper grid. Anchored to the right edge so right-aligned drawings land on grid lines. */
-.grid-paper {
-  position: relative;
-  isolation: isolate;
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: var(--grid-cell) var(--grid-cell);
-    background-position: right -1px top -1px;
-    mask-image: linear-gradient(100deg, transparent 22%, #000 75%);
-  }
+/* Plan-paper grid, fixed to the viewport with lines from its top-left corner, so Draft.tsx can snap
+   staged drawings to it. Rendered once in the root layout. */
+.plan-grid {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--grid-cell) var(--grid-cell);
+  background-position: 0 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

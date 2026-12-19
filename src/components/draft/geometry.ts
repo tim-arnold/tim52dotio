@@ -91,3 +91,62 @@ export function routeFrame(route: Route, t: number, cell = GRID_CELL): RouteFram
     visible: progress > 0,
   };
 }
+
+/* Fixed stage. Drawings sit fixed in the viewport on the fixed plan-paper grid, whose lines start at the
+   viewport's top-left corner. All positions below are viewport px; a "top" moves up (decreases) as you scroll. */
+
+export function snap(value: number, cell = GRID_CELL, mode: 'round' | 'floor' | 'ceil' = 'round'): number {
+  return Math[mode](value / cell) * cell;
+}
+
+/** How far an edge at `y` has travelled from `from` toward `to` (from > to), clamped to 0..1. */
+export function bandProgress(y: number, from: number, to: number): number {
+  if (from === to) return y <= to ? 1 : 0;
+  return clamp01((from - y) / (from - to));
+}
+
+/**
+ * Vertical stage position: where the placeholder sits (`offset` below its section top) once the section top
+ * reaches the header, so the drawing settles over its own layout box. Pulled up to fit short viewports,
+ * kept at least one cell below the header, and snapped to a grid line. Every section shares the same top
+ * padding, so in practice all drawings share one stage line.
+ */
+export function stageTop(viewportHeight: number, height: number, headerBottom: number, offset: number, cell = GRID_CELL): number {
+  const top = Math.max(headerBottom + cell, Math.min(headerBottom + offset, viewportHeight - height - cell));
+  return snap(top, cell, 'ceil');
+}
+
+export interface StageInput {
+  /** Top of the drawing's own section. */
+  ownTop: number;
+  /** Top of the next content block after the drawing's row, or null for the last drawing on the page. */
+  nextTop: number | null;
+  stageTop: number;
+  stageBottom: number;
+  headerBottom: number;
+  /** Set for the hero drawing, which is visible from load and drafts as the hero scrolls away. */
+  heroHeight?: number;
+}
+
+export interface StageFrame {
+  /** Scroll share of the drafting timeline, 0..1. */
+  scroll: number;
+  opacity: number;
+}
+
+export function stageFrame({ ownTop, nextTop, stageTop: top, stageBottom: bottom, headerBottom, heroHeight }: StageInput): StageFrame {
+  const band = bottom - top;
+  // Fade out as the next content block crosses the stage; the last drawing holds.
+  const fadeOut = nextTop === null ? 1 : 1 - bandProgress(nextTop, bottom, top);
+  // Own-section top at which that fade begins. Drafting always finishes by then.
+  const fadeStart = nextTop === null ? -Infinity : bottom - (nextTop - ownTop);
+
+  if (heroHeight !== undefined) {
+    const end = Math.min(0, Math.max(-heroHeight / 2, fadeStart));
+    return { scroll: bandProgress(ownTop, 0, end), opacity: fadeOut };
+  }
+
+  const fadeIn = bandProgress(ownTop, bottom, top);
+  const end = Math.min(bottom, Math.max(top - band, headerBottom, fadeStart));
+  return { scroll: bandProgress(ownTop, bottom, end), opacity: Math.min(fadeIn, fadeOut) };
+}

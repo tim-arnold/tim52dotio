@@ -4,7 +4,7 @@ import styles from '@/styles/components/home.module.scss';
 
 export default function Hero() {
   return (
-    <section className={`${styles.hero} grid-paper`} aria-labelledby="hero-heading">
+    <section className={styles.hero} aria-labelledby="hero-heading">
       <div className={styles.heroCopy}>
         <p className="pill">Nonprofit tech since 2001</p>
         <h1 id="hero-heading" className={styles.heroHeading}>
@@ -22,7 +22,6 @@ export default function Hero() {
         drawing={heroDrawing}
         loadStep={HERO_LOAD_STEP}
         side="right"
-        showGrid={false}
         staticBelow={1200}
         className={styles.heroDraft}
       />

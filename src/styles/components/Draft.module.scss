@@ -12,18 +12,18 @@
   margin-right: auto;
 }
 
-.grid {
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: var(--grid-cell) var(--grid-cell);
-  background-position: -1px -1px;
-  mask-image: radial-gradient(closest-side, #000 65%, transparent);
-}
-
 .svg {
   display: block;
   overflow: visible;
+}
+
+// Fixed stage: Draft.tsx portals the SVG to <body> and sets left, top, and opacity.
+// z-index -1 keeps it behind page content and above the fixed .plan-grid (earlier in <body>).
+.staged {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
 }
 
 .stroke {
@@ -40,20 +40,22 @@
   stroke-width: 1.5;
 }
 
+// Matches Draft's default staticBelow (1024): finished, faint, inline below the copy.
+@media (max-width: 1023px) {
+  .draft {
+    margin: 2rem 0 0;
+    opacity: 0.5;
+  }
+}
+
 @media (max-width: 767px) {
   .draft {
     width: 100% !important;
     height: auto !important;
-    margin: 2rem 0 0;
-    opacity: 0.5;
   }
 
   .svg {
     width: 100%;
     height: auto;
-  }
-
-  .grid {
-    background: none;
   }
 }

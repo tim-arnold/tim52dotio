@@ -1,9 +1,8 @@
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Draft from '@/components/draft/Draft';
 import { HERO_LOAD_STEP, heroDrawing, servicesDrawing } from '@/components/draft/drawings';
 
-const mockCreate = jest.fn();
 const mockTo = jest.fn();
 const mockRegister = jest.fn();
 
@@ -12,9 +11,6 @@ jest.mock('gsap', () => ({
     registerPlugin: (...args: unknown[]) => mockRegister(...args),
     to: (...args: unknown[]) => mockTo(...args),
   },
-}));
-jest.mock('gsap/ScrollTrigger', () => ({
-  ScrollTrigger: { create: (...args: unknown[]) => mockCreate(...args) },
 }));
 
 function setMedia({ reduce = false, narrow = false } = {}) {
@@ -31,56 +27,109 @@ function setMedia({ reduce = false, narrow = false } = {}) {
 }
 
 beforeEach(() => {
-  mockCreate.mockReset().mockReturnValue({ progress: 0, kill: jest.fn() });
   mockTo.mockReset().mockReturnValue({ kill: jest.fn() });
   mockRegister.mockReset();
   setMedia();
 });
 
-const offsets = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll('path')).map((p) => p.style.strokeDashoffset);
+const svgOf = () => document.querySelector<SVGSVGElement>('svg[data-draft]')!;
+const offsets = () => Array.from(svgOf().querySelectorAll('path')).map((p) => p.style.strokeDashoffset);
+const flush = () => act(() => new Promise((r) => setTimeout(r, 30)));
 
 describe('Draft', () => {
-  it('server-renders the finished drawing as decorative SVG', () => {
+  it('server-renders the finished drawing inline as decorative SVG, without its own grid', () => {
     const html = renderToStaticMarkup(<Draft drawing={heroDrawing} loadStep={HERO_LOAD_STEP} />);
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('data-draft');
+    expect(html).toContain('data-draft-root');
     expect(html.match(/<path /g)).toHaveLength(heroDrawing.routes.length);
     expect(html.match(/<rect /g)).toHaveLength(heroDrawing.routes.length);
     expect(html).not.toContain('stroke-dashoffset');
+    expect(html).not.toMatch(/class="[^"]*grid/);
   });
 
-  it('stays finished and skips GSAP under reduced motion', async () => {
+  it('stays finished and inline under reduced motion', async () => {
     setMedia({ reduce: true });
     const { container } = render(<Draft drawing={heroDrawing} loadStep={HERO_LOAD_STEP} />);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(mockCreate).not.toHaveBeenCalled();
-    expect(offsets(container).every((o) => o === '')).toBe(true);
-  });
-
-  it('stays finished and skips GSAP below the static breakpoint', async () => {
-    setMedia({ narrow: true });
-    render(<Draft drawing={servicesDrawing} />);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(mockCreate).not.toHaveBeenCalled();
-  });
-
-  it('in hero mode, rewinds, drafts the frame on load, and scrolls until the hero is half gone', async () => {
-    const { container } = render(<Draft drawing={heroDrawing} loadStep={HERO_LOAD_STEP} />);
-    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
-    expect(mockCreate.mock.calls[0][0]).toMatchObject({ start: 'top top', end: 'center top' });
-    expect(mockTo).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ load: 1, duration: 1.4 }));
-    expect(offsets(container).every((o) => o !== '' && Number(o) > 0)).toBe(true);
-  });
-
-  it('in section mode, scrolls from entry to center and finishes at full progress', async () => {
-    const { container } = render(<Draft drawing={servicesDrawing} />);
-    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
-    const config = mockCreate.mock.calls[0][0];
-    expect(config).toMatchObject({ start: 'top bottom', end: 'center center' });
+    await flush();
+    expect(container.querySelector('svg[data-draft]')).not.toBeNull();
     expect(mockTo).not.toHaveBeenCalled();
+    expect(offsets().every((o) => o === '')).toBe(true);
+  });
 
-    config.onUpdate({ progress: 1 });
-    expect(offsets(container).every((o) => Number(o) === 0)).toBe(true);
+  it('stays finished and inline below the static breakpoint, which defaults to 1024', async () => {
+    setMedia({ narrow: true });
+    const { container } = render(<Draft drawing={servicesDrawing} />);
+    await flush();
+    expect(container.querySelector('svg[data-draft]')).not.toBeNull();
+    expect(container.firstElementChild).toHaveAttribute('data-static-below', '1024');
+    expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 1023px)');
+  });
+
+  it('moves the drawing onto the fixed stage, snapped to the grid, keeping an empty placeholder', async () => {
+    const { container } = render(
+      <section>
+        <Draft drawing={servicesDrawing} />
+      </section>,
+    );
+    await flush();
+    const placeholder = container.querySelector('[data-draft-root]') as HTMLElement;
+    expect(placeholder.querySelector('svg')).toBeNull();
+    expect(placeholder.style.width).toBe(`${servicesDrawing.cols * 28}px`);
+    const svg = svgOf();
+    expect(svg.parentElement).toBe(document.body);
+    // Grid lines are 1px wide starting on each 28px multiple; strokes sit on their centers.
+    expect((parseFloat(svg.style.left) - 0.5) % 28).toBe(0);
+    expect((parseFloat(svg.style.top) - 0.5) % 28).toBe(0);
+  });
+
+  it('in hero mode, rewinds and drafts the load segment over 1.4s', async () => {
+    const { container } = render(
+      <section>
+        <Draft drawing={heroDrawing} loadStep={HERO_LOAD_STEP} />
+      </section>,
+    );
+    // The hero sits just below the header at load.
+    const section = container.querySelector('section')!;
+    Object.defineProperty(section, 'offsetTop', { configurable: true, value: 72 });
+    Object.defineProperty(section, 'offsetHeight', { configurable: true, value: 820 });
+    window.dispatchEvent(new Event('resize'));
+    await waitFor(() => expect(mockTo).toHaveBeenCalledTimes(1));
+    expect(mockTo).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ load: 1, duration: 1.4 }));
+    expect(offsets().every((o) => o !== '' && Number(o) > 0)).toBe(true);
+    expect(svgOf().style.opacity).toBe('1');
+  });
+
+  it('in section mode, is hidden before its section arrives and finished once it has', async () => {
+    const { container } = render(
+      <section>
+        <Draft drawing={servicesDrawing} />
+      </section>,
+    );
+    const section = container.querySelector('section')!;
+    Object.defineProperty(section, 'offsetTop', { configurable: true, value: 5000 });
+    window.dispatchEvent(new Event('resize'));
+    await flush();
+    expect(mockTo).not.toHaveBeenCalled();
+    expect(svgOf().style.opacity).toBe('0');
+
+    Object.defineProperty(section, 'offsetTop', { configurable: true, value: 0 });
+    window.dispatchEvent(new Event('resize'));
+    await flush();
+    expect(svgOf().style.opacity).toBe('1');
+    expect(offsets().every((o) => Number(o) === 0)).toBe(true);
+  });
+
+  it('falls back to the finished inline drawing if GSAP fails', async () => {
+    mockTo.mockImplementation(() => {
+      throw new Error('GSAP failed');
+    });
+    const { container } = render(
+      <section>
+        <Draft drawing={heroDrawing} loadStep={HERO_LOAD_STEP} />
+      </section>,
+    );
+    await waitFor(() => expect(container.querySelector('svg[data-draft]')).not.toBeNull());
+    expect(offsets().every((o) => o === '')).toBe(true);
   });
 });

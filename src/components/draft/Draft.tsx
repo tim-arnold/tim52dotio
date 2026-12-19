@@ -1,34 +1,79 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { type Drawing, GRID_CELL, pathData, routeFrame, timeline, toPixels } from './geometry';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  type Drawing,
+  GRID_CELL,
+  pathData,
+  routeFrame,
+  snap,
+  stageFrame,
+  stageTop,
+  timeline,
+  toPixels,
+} from './geometry';
 import styles from '@/styles/components/Draft.module.scss';
 
 interface DraftProps {
   drawing: Drawing;
   side?: 'left' | 'right';
   loadStep?: number;
-  showGrid?: boolean;
   staticBelow?: number;
   className?: string;
 }
 
 const MARKER = 8;
 const LOAD_SECONDS = 1.4;
+// The fixed grid draws 1px lines starting on each GRID_CELL multiple; offset strokes onto the line centers.
+const LINE_CENTER = 0.5;
+const REDUCE = '(prefers-reduced-motion: reduce)';
 
 const markerTransform = ([x, y]: readonly [number, number]) => `translate(${x} ${y}) rotate(45)`;
 
-export default function Draft({
-  drawing,
-  side = 'right',
-  loadStep = 0,
-  showGrid = true,
-  staticBelow = 768,
-  className,
-}: DraftProps) {
+const narrowQuery = (staticBelow: number) => `(max-width: ${staticBelow - 1}px)`;
+
+const canStage = (staticBelow: number) =>
+  !window.matchMedia(REDUCE).matches && !window.matchMedia(narrowQuery(staticBelow)).matches;
+
+/** Document-relative top, ignoring transforms (ScrollReveal translates sections while they reveal). */
+function docTop(el: HTMLElement): number {
+  let y = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
+  return y;
+}
+
+const SKIP = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT']);
+
+/**
+ * The content block that follows this drawing's row: the row's next sibling, or the next sibling of the
+ * nearest ancestor that has one. Returns null when no later drawing on the page uses the fixed stage,
+ * so the last drawing holds. Read from the DOM at measure time, so it works across client navigations.
+ */
+function nextBlock(root: HTMLElement): HTMLElement | null {
+  const laterStaged = Array.from(document.querySelectorAll<HTMLElement>('[data-draft-root]')).some(
+    (other) =>
+      other !== root &&
+      root.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING &&
+      canStage(Number(other.dataset.staticBelow)),
+  );
+  if (!laterStaged) return null;
+  let el: Element | null = root.parentElement;
+  while (el) {
+    let next = el.nextElementSibling;
+    while (next && SKIP.has(next.tagName)) next = next.nextElementSibling;
+    if (next) return next as HTMLElement;
+    el = el.parentElement;
+  }
+  return null;
+}
+
+export default function Draft({ drawing, side = 'right', loadStep = 0, staticBelow = 1024, className }: DraftProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const pathRefs = useRef<(SVGPathElement | null)[]>([]);
   const markerRefs = useRef<(SVGRectElement | null)[]>([]);
+  const [staged, setStaged] = useState(false);
 
   const width = drawing.cols * GRID_CELL;
   const height = drawing.rows * GRID_CELL;
@@ -37,17 +82,48 @@ export default function Draft({
     return { d: pathData(px), end: px[px.length - 1] };
   });
 
+  // Upgrade to the fixed stage only with motion allowed and at or above the static breakpoint.
+  useEffect(() => {
+    const reduce = window.matchMedia(REDUCE);
+    const narrow = window.matchMedia(narrowQuery(staticBelow));
+    const update = () => setStaged(!reduce.matches && !narrow.matches);
+    update();
+    reduce.addEventListener?.('change', update);
+    narrow.addEventListener?.('change', update);
+    return () => {
+      reduce.removeEventListener?.('change', update);
+      narrow.removeEventListener?.('change', update);
+    };
+  }, [staticBelow]);
+
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const narrow = window.matchMedia(`(max-width: ${staticBelow - 1}px)`).matches;
-    if (reduce || narrow) return;
+    const svg = svgRef.current;
+    if (!staged || !root || !svg) return;
 
+    const section = root.closest('section') ?? root;
+    const header = document.querySelector<HTMLElement>('[data-site-header]');
     const isHero = loadStep > 0;
     const state = { load: isHero ? 0 : 1, scroll: 0 };
 
-    const apply = () => {
+    const measure = () => {
+      const headerBottom = header?.offsetHeight ?? 0;
+      const ownDocTop = docTop(section);
+      const top = stageTop(window.innerHeight, height, headerBottom, docTop(root) - ownDocTop);
+      const left = snap(root.getBoundingClientRect().left, GRID_CELL, side === 'left' ? 'floor' : 'ceil');
+      svg.style.left = `${left + LINE_CENTER}px`;
+      svg.style.top = `${top + LINE_CENTER}px`;
+      const next = nextBlock(root);
+      return {
+        top,
+        headerBottom,
+        ownDocTop,
+        heroHeight: isHero ? section.offsetHeight : undefined,
+        nextDocTop: next ? docTop(next) + (parseFloat(getComputedStyle(next).paddingTop) || 0) : null,
+      };
+    };
+
+    const draw = () => {
       const t = timeline(state.load, state.scroll, loadStep);
       drawing.routes.forEach((route, i) => {
         const frame = routeFrame(route, t);
@@ -64,89 +140,112 @@ export default function Draft({
       });
     };
 
-    apply();
+    let m = measure();
+    const update = () => {
+      const y = window.scrollY;
+      const frame = stageFrame({
+        ownTop: m.ownDocTop - y,
+        nextTop: m.nextDocTop === null ? null : m.nextDocTop - y,
+        stageTop: m.top,
+        stageBottom: m.top + height,
+        headerBottom: m.headerBottom,
+        heroHeight: m.heroHeight,
+      });
+      state.scroll = frame.scroll;
+      svg.style.opacity = `${frame.opacity}`;
+      draw();
+    };
+    update();
+
+    let raf = 0;
+    const schedule = (remeasure: boolean) => () => {
+      if (remeasure) m = measure();
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        update();
+      });
+    };
+    const onScroll = schedule(false);
+    const onResize = schedule(true);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    // Content above can grow (fonts, images, the Ask answer); refresh measurements when the page resizes.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize);
+    observer?.observe(document.body);
 
     let cancelled = false;
-    let teardown = () => {};
-
-    (async () => {
-      const [{ gsap }, { ScrollTrigger }] = await Promise.all([import('gsap'), import('gsap/ScrollTrigger')]);
-      if (cancelled) return;
-      gsap.registerPlugin(ScrollTrigger);
-
-      const trigger = ScrollTrigger.create({
-        trigger: root.closest('section') ?? root,
-        start: isHero ? 'top top' : 'top bottom',
-        end: isHero ? 'center top' : 'center center',
-        onUpdate: (self: { progress: number }) => {
-          state.scroll = self.progress;
-          apply();
-        },
-      });
-      state.scroll = trigger.progress;
-      apply();
-
-      const tween = isHero
-        ? gsap.to(state, { load: 1, duration: LOAD_SECONDS, ease: 'power3.out', onUpdate: apply })
-        : null;
-
-      teardown = () => {
-        trigger.kill();
-        tween?.kill();
-      };
-    })().catch(() => {
-      // If GSAP fails to load, show the finished drawing rather than a partial one.
-      state.load = 1;
-      state.scroll = 1;
-      apply();
-    });
+    let tween: { kill: () => void } | null = null;
+    if (isHero) {
+      import('gsap')
+        .then(({ gsap }) => {
+          if (cancelled) return;
+          tween = gsap.to(state, { load: 1, duration: LOAD_SECONDS, ease: 'power3.out', onUpdate: draw });
+        })
+        .catch(() => {
+          // If GSAP fails, fall back to the finished inline drawing.
+          if (!cancelled) setStaged(false);
+        });
+    }
 
     return () => {
       cancelled = true;
-      teardown();
+      tween?.kill();
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
     };
-  }, [drawing, loadStep, staticBelow]);
+  }, [staged, drawing, height, loadStep, side]);
+
+  const svg = (
+    <svg
+      ref={svgRef}
+      data-draft=""
+      aria-hidden="true"
+      focusable="false"
+      className={staged ? `${styles.svg} ${styles.staged}` : styles.svg}
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+    >
+      {routes.map((route, i) => (
+        <path
+          key={`p${i}`}
+          ref={(el) => {
+            pathRefs.current[i] = el;
+          }}
+          d={route.d}
+          className={styles.stroke}
+        />
+      ))}
+      {routes.map((route, i) => (
+        <rect
+          key={`m${i}`}
+          ref={(el) => {
+            markerRefs.current[i] = el;
+          }}
+          className={styles.marker}
+          x={-MARKER / 2}
+          y={-MARKER / 2}
+          width={MARKER}
+          height={MARKER}
+          transform={markerTransform(route.end)}
+        />
+      ))}
+    </svg>
+  );
 
   return (
     <div
       ref={rootRef}
-      className={[styles.draft, styles[side], showGrid ? styles.grid : '', className ?? ''].join(' ').trim()}
+      data-draft-root=""
+      data-static-below={staticBelow}
+      className={[styles.draft, styles[side], className ?? ''].join(' ').trim()}
       style={{ width, height }}
     >
-      <svg
-        data-draft=""
-        aria-hidden="true"
-        focusable="false"
-        className={styles.svg}
-        width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
-      >
-        {routes.map((route, i) => (
-          <path
-            key={`p${i}`}
-            ref={(el) => {
-              pathRefs.current[i] = el;
-            }}
-            d={route.d}
-            className={styles.stroke}
-          />
-        ))}
-        {routes.map((route, i) => (
-          <rect
-            key={`m${i}`}
-            ref={(el) => {
-              markerRefs.current[i] = el;
-            }}
-            className={styles.marker}
-            x={-MARKER / 2}
-            y={-MARKER / 2}
-            width={MARKER}
-            height={MARKER}
-            transform={markerTransform(route.end)}
-          />
-        ))}
-      </svg>
+      {/* Portaled to <body> when staged so no transformed ancestor (ScrollReveal) can break position: fixed. */}
+      {staged ? createPortal(svg, document.body) : svg}
     </div>
   );
 }

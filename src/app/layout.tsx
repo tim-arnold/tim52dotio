@@ -92,6 +92,7 @@ export default function RootLayout({
   return (
       <html lang="en" suppressHydrationWarning={true}>
       <body className={archivo.variable}>
+      <div className="plan-grid" aria-hidden="true" />
       <ErrorBoundary>
         <ScrollReveal />
         <Navigation />

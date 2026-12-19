@@ -7,7 +7,7 @@ export default async function PortfolioPage() {
 
   return (
     <main id="main-content" tabIndex={-1} className={styles.page}>
-      <header className={`${styles.header} grid-paper`}>
+      <header className={styles.header}>
         <div className="container">
           <h1 className={styles.title}>Selected work</h1>
           <p className={styles.intro}>Twenty years of nonprofit and advocacy sites, built alone or with great teams.</p>

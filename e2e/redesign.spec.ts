@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 test('code samples page is gone', async ({ page }) => {
   const response = await page.goto('/code-samples');
@@ -43,4 +43,48 @@ test('home service cards deep-link to their services row', async ({ page }) => {
   await first.click();
   await expect(page).toHaveURL(new RegExp(`${href!.replace('#', '\\#')}$`));
   await expect(page.locator(`#${href!.split('#')[1]}`)).toBeInViewport();
+});
+
+test.describe('fixed plan-paper grid and staged drawings', () => {
+  const opacityOf = (locator: Locator) => () =>
+    locator.evaluate((el) => Number(getComputedStyle(el).opacity));
+  const positions = (page: Page) =>
+    page.locator('svg[data-draft]').evaluateAll((els) => els.map((el) => getComputedStyle(el).position));
+
+  test('at 1440x900, drawings stay put on the fixed grid and crossfade', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('.plan-grid')).toHaveCSS('position', 'fixed');
+
+    // Staged drawings are portaled to <body> in document order: hero first, then services.
+    const hero = page.locator('body > svg[data-draft]').nth(0);
+    const services = page.locator('body > svg[data-draft]').nth(1);
+    await expect(hero).toHaveCSS('position', 'fixed');
+    const before = await hero.boundingBox();
+    await page.evaluate(() => window.scrollBy({ top: 300, behavior: 'instant' }));
+    await page.waitForTimeout(200);
+    expect(await hero.boundingBox()).toEqual(before);
+
+    await page.evaluate(() => {
+      const section = document.querySelector('#services')!;
+      window.scrollTo({ top: section.getBoundingClientRect().top + window.scrollY - 80, behavior: 'instant' });
+    });
+    await expect.poll(opacityOf(hero)).toBeLessThan(0.05);
+    await expect.poll(opacityOf(services)).toBeGreaterThan(0.95);
+  });
+
+  test('at 375 wide, drawings stay inline', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/');
+    await page.waitForTimeout(300);
+    expect(await positions(page)).not.toContain('fixed');
+  });
+
+  test('under reduced motion, drawings stay inline', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.waitForTimeout(300);
+    expect(await positions(page)).not.toContain('fixed');
+  });
 });

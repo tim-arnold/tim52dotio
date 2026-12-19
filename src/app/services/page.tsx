@@ -7,7 +7,7 @@ export default async function ServicesPage() {
 
   return (
     <main id="main-content" tabIndex={-1} className={styles.page}>
-      <header className={`${styles.intro} grid-paper`}>
+      <header className={styles.intro}>
         <div className="container">
           <p className="pill">Fractional Director of Technology</p>
           <h1 className={styles.title}>Tech leadership without the full-time salary.</h1>

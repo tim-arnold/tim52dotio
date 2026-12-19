@@ -90,7 +90,7 @@ export default function Navigation() {
   }, [open]);
 
   return (
-    <header className={`${styles.header} ${scrolled ? styles.scrolled : ''}`}>
+    <header data-site-header="" className={`${styles.header} ${scrolled ? styles.scrolled : ''}`}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>

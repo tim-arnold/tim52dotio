@@ -73,30 +73,31 @@ Replace the indigo palette entirely.
 - Allowed: one-time load/reveal animations, and scroll-linked drafting (Section 2).
 - Everything is static under `prefers-reduced-motion: reduce`.
 - **Delete:** `ParallaxSection`, `ParallaxElement`, `StaggeredFeatures`, `StickyBackground`, `FadeImageTransition`, `GSAPSplitText`, `PageTransition`, and their SCSS modules.
-- **Keep:** `ScrollReveal` (fade/rise once on first entry). GSAP stays as a dependency, used for ScrollTrigger only.
+- **Keep:** `ScrollReveal` (fade/rise once on first entry). GSAP stays as a dependency, lazily loaded for the hero drawing's load tween only; drafting is driven by plain scroll listeners.
 
 ---
 
 ## 2. Drafting component (`<Draft />`)
 
-A reusable engine that draws a line diagram on the plan-paper grid as the user scrolls. Diamond markers ride along grid lines and leave a persistent stroke; the result is always a finished, recognizable drawing.
+A reusable engine that draws a line diagram on the plan-paper grid as the user scrolls. One grid is fixed to the viewport for the whole site, and each drawing is staged in place on it. Diamond markers ride along grid lines and leave a persistent stroke; the result is always a finished, recognizable drawing.
 
 ### Interface
 
 ```tsx
-<Draft drawing={heroWireframe} side="right" loadStep={0.22} />
+<Draft drawing={heroWireframe} side="right" loadStep={0.22} staticBelow={1200} />
 ```
 
 - `drawing`: data only. An array of routes, each `{ points: [col, row][], window: [start, end] }` with `window` in 0–1 timeline units. Helpers `rect()` and `line()` build routes.
 - `side`: `"left" | "right"`, which side of the section the drawing occupies.
 - `loadStep`: fraction of the timeline that plays once on page load (hero `0.22`, sections `0`).
+- `staticBelow`: viewport width below which the drawing stays static and inline (hero `1200`, sections default `1024`, where `.split` stacks). CSS static breakpoints match these numbers.
 
 ### Files
 
 ```
 src/components/draft/
-  Draft.tsx          # client component: SVG render, ScrollTrigger, cleanup
-  geometry.ts        # pure math: points → segments, length, pointAt(distance), window mapping
+  Draft.tsx          # client component: SVG render, fixed-stage wiring, cleanup
+  geometry.ts        # pure math: points → segments, length, pointAt(distance), window mapping, snap, stage timing
   drawings/
     hero.ts          # webpage wireframe
     services.ts      # strategy → build → audit → support flow
@@ -107,11 +108,13 @@ src/components/draft/
 
 ### Behavior
 
-- One inline SVG per instance; one `<path>` plus one diamond marker per route, aligned to the same 28px grid as the CSS background.
-- GSAP ScrollTrigger maps section scroll progress to the timeline. Scrolling up reverses it.
+- **Fixed grid.** One plan-paper grid layer (`.plan-grid` in the root layout) is `position: fixed; inset: 0`, behind all content, with lines starting at the viewport's top-left corner. Sections no longer draw their own grids.
+- **Fixed stage.** Each `Draft` keeps an in-flow placeholder the size of the drawing, so layout is unchanged. When motion is allowed and the viewport is at least `staticBelow` wide, the SVG is portaled to `<body>` (so a transformed ancestor, such as a revealing section, cannot break `position: fixed`) and shown fixed in the viewport behind content. Horizontally it sits at the placeholder's left edge; vertically it sits where the placeholder lands once its section reaches the header. Both are snapped to whole 28px cells, so drawing lines sit on grid lines at every width. Every section has the same top padding, so the drawings share one stage line. Positions are recomputed on resize and when the page's size changes.
+- Drawings never move relative to the grid while scrolling. They appear, draft, hold, and fade out in place. Opacity and drafting are scroll-linked, so scrolling up reverses them.
 - Lines draw via `stroke-dashoffset`; each diamond sits at the drawn length's endpoint and parks there when its route completes.
-- **Hero timing:** frame drafts on load (first 22% of the timeline over ~1.4s, ease-out); the remainder completes by the time the hero is about halfway out of the viewport.
-- **Section timing:** starts when the section enters the viewport, completes when its midpoint reaches viewport center.
+- **Hero timing:** frame drafts on load (first 22% of the timeline over ~1.4s, ease-out, via GSAP); the remainder completes as the hero scrolls, by the time it is about halfway gone or the next content block reaches the drawing, whichever comes first.
+- **Section timing:** a section drawing fades in and starts drafting as its section's top crosses the stage (from the stage's bottom edge to its top edge). Drafting finishes when the section top reaches the header, or one stage height above the stage top if that comes first, and always before the drawing starts fading out.
+- **Fade out:** each drawing except the last one on the page fades out as the next content block after its row (for example, the about section after the hero, or the project cards after the Selected work row) crosses the stage. The incoming drawing fades in over the following section's arrival, so adjacent drawings crossfade. The last drawing (contact) holds once finished.
 - Section drawings are smaller than the hero's and alternate sides so they don't feel repetitive.
 
 ### Hero drawing (approved)
@@ -142,8 +145,9 @@ Shapes are fixed by concept; exact coordinates are finalized during implementati
 ### Fallbacks
 
 - **Server-rendered output is the finished drawing.** JavaScript only rewinds and animates it, so no-JS and failed-JS states are correct by default.
-- **Reduced motion:** finished drawing, no ScrollTrigger.
-- **Under 768px:** finished drawing rendered static and faint below the section copy; never animates behind text.
+- **Reduced motion:** finished drawing inline, no fixed stage, no fades, no drafting. The fixed grid stays; it is static.
+- **Below `staticBelow`:** finished drawing rendered static and faint inline below the section copy; never animates behind text.
+- If GSAP fails to load, the hero falls back to the finished inline drawing.
 - SVG is `aria-hidden="true"` with no focusable content.
 
 ---
@@ -277,7 +281,7 @@ No schema change: `tagline` and `slug` already exist, and all six currently publ
 ### Performance
 
 - Archivo self-hosted via `next/font` with only needed axis ranges.
-- Only GSAP core + ScrollTrigger shipped.
+- Only GSAP core shipped, lazily loaded for the hero drawing.
 - Removed parallax/transition components reduce client JS.
 - Sized, WebP screenshot URLs from Sanity.
 

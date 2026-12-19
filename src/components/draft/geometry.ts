@@ -124,6 +124,7 @@ export interface StageInput {
   stageTop: number;
   stageBottom: number;
   headerBottom: number;
+  viewportHeight: number;
   /** Set for the hero drawing, which is visible from load and drafts as the hero scrolls away. */
   heroHeight?: number;
 }
@@ -134,19 +135,42 @@ export interface StageFrame {
   opacity: number;
 }
 
-export function stageFrame({ ownTop, nextTop, stageTop: top, stageBottom: bottom, headerBottom, heroHeight }: StageInput): StageFrame {
+/** Minimum scroll distance a finished drawing holds at full opacity before it fades. */
+export function minHold(viewportHeight: number, cell = GRID_CELL): number {
+  return Math.max(cell * 6, viewportHeight * 0.2);
+}
+
+/**
+ * Own-top value at which drafting should end: `preferred`, but early enough to hold the finished drawing
+ * for `minHold` before the fade starts. When space is short, the hold shrinks to at most half the distance
+ * from `start` to the fade, so drafting keeps the other half; the fade itself is never delayed.
+ */
+function draftEnd(start: number, preferred: number, fadeStart: number, viewportHeight: number): number {
+  const hold = Math.min(minHold(viewportHeight), (start - fadeStart) / 2);
+  return Math.min(start, Math.max(preferred, fadeStart + hold));
+}
+
+export function stageFrame({
+  ownTop,
+  nextTop,
+  stageTop: top,
+  stageBottom: bottom,
+  headerBottom,
+  viewportHeight,
+  heroHeight,
+}: StageInput): StageFrame {
   const band = bottom - top;
   // Fade out as the next content block crosses the stage; the last drawing holds.
   const fadeOut = nextTop === null ? 1 : 1 - bandProgress(nextTop, bottom, top);
-  // Own-section top at which that fade begins. Drafting always finishes by then.
+  // Own-section top at which that fade begins. Drafting finishes, and holds, before then.
   const fadeStart = nextTop === null ? -Infinity : bottom - (nextTop - ownTop);
 
   if (heroHeight !== undefined) {
-    const end = Math.min(0, Math.max(-heroHeight / 2, fadeStart));
+    const end = draftEnd(0, -heroHeight / 2, fadeStart, viewportHeight);
     return { scroll: bandProgress(ownTop, 0, end), opacity: fadeOut };
   }
 
   const fadeIn = bandProgress(ownTop, bottom, top);
-  const end = Math.min(bottom, Math.max(top - band, headerBottom, fadeStart));
+  const end = draftEnd(bottom, Math.max(top - band, headerBottom), fadeStart, viewportHeight);
   return { scroll: bandProgress(ownTop, bottom, end), opacity: Math.min(fadeIn, fadeOut) };
 }

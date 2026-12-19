@@ -7,6 +7,7 @@ import {
   pointAt,
   rect,
   routeFrame,
+  minHold,
   snap,
   stageFrame,
   stageTop,
@@ -104,16 +105,17 @@ describe('fixed stage math', () => {
     expect(stageTop(900, 364, 72, 0)).toBe(112);
   });
 
-  const stage = { stageTop: 280, stageBottom: 644, headerBottom: 72 };
+  const stage = { stageTop: 280, stageBottom: 644, headerBottom: 72, viewportHeight: 900 };
 
   it('hero: fully visible, drafts as the hero scrolls, and fades as the next content block crosses the stage', () => {
     const hero = { ...stage, heroHeight: 820 };
     // Next content block starts 948px below the hero top.
     expect(stageFrame({ ...hero, ownTop: 72, nextTop: 1020 })).toEqual({ scroll: 0, opacity: 1 });
-    // Drafting ends at the fade start (644 - 948 = -304), which comes before half gone (-410).
-    const nearFade = stageFrame({ ...hero, ownTop: -304, nextTop: 644 });
-    expect(nearFade.scroll).toBe(1);
-    expect(nearFade.opacity).toBe(1);
+    // Fade starts at 644 - 948 = -304. A full 180px hold would end drafting at -124, but that leaves the
+    // drafting window less than half the 304px available, so the hold compresses to 152 (end -152).
+    expect(stageFrame({ ...hero, ownTop: -151, nextTop: 797 }).scroll).toBeLessThan(1);
+    expect(stageFrame({ ...hero, ownTop: -152, nextTop: 796 })).toEqual({ scroll: 1, opacity: 1 });
+    expect(stageFrame({ ...hero, ownTop: -304, nextTop: 644 })).toEqual({ scroll: 1, opacity: 1 });
     const mid = stageFrame({ ...hero, ownTop: -486, nextTop: 462 });
     expect(mid.opacity).toBeCloseTo(0.5);
     expect(stageFrame({ ...hero, ownTop: -700, nextTop: 248 }).opacity).toBe(0);
@@ -137,15 +139,47 @@ describe('fixed stage math', () => {
   it('section: finishes drafting at stageTop minus the stage height, or the header, whichever comes first', () => {
     // stageTop - band = 280 - 364 = -84; header (72) is reached first.
     expect(stageFrame({ ...stage, ownTop: 72, nextTop: null })).toEqual({ scroll: 1, opacity: 1 });
-    const tall = { stageTop: 400, stageBottom: 500, headerBottom: 72 };
+    const tall = { stageTop: 400, stageBottom: 500, headerBottom: 72, viewportHeight: 900 };
     expect(stageFrame({ ...tall, ownTop: 300, nextTop: null }).scroll).toBe(1);
     expect(stageFrame({ ...tall, ownTop: 301, nextTop: null }).scroll).toBeLessThan(1);
   });
 
-  it('section: always finishes drafting before it starts fading out', () => {
-    // Next content block 300px below the section top: fade starts when ownTop = 644 - 300 = 344.
-    expect(stageFrame({ ...stage, ownTop: 344, nextTop: 644 }).scroll).toBe(1);
-    expect(stageFrame({ ...stage, ownTop: 345, nextTop: 645 }).scroll).toBeLessThan(1);
+  it('holds a full drawing for max(6 cells, 20% of the viewport) of scroll', () => {
+    expect(minHold(900)).toBe(180);
+    expect(minHold(600)).toBe(168);
+  });
+
+  // Measured at 1440x900: header 67, stage 196..560 for the 364px hero, hero 820 tall at top 67,
+  // about content 948px below the hero top, so the fade starts at ownTop 560 - 948 = -388.
+  it('hero at 1440x900: finishes drafting 180px of scroll before it fades', () => {
+    const hero = { stageTop: 196, stageBottom: 560, headerBottom: 67, viewportHeight: 900, heroHeight: 820 };
+    const at = (ownTop: number) => stageFrame({ ...hero, ownTop, nextTop: ownTop + 948 });
+    expect(at(-207).scroll).toBeLessThan(1);
+    expect(at(-208)).toEqual({ scroll: 1, opacity: 1 });
+    expect(at(-388)).toEqual({ scroll: 1, opacity: 1 });
+    expect(at(-389).opacity).toBeLessThan(1);
+  });
+
+  // Measured at 1440x900: the 308px work drawing on a 196..504 stage, project cards 484px below the
+  // section top, so the fade starts at ownTop 504 - 484 = 20.
+  it('work at 1440x900: finishes drafting 180px of scroll before it fades, without delaying the fade', () => {
+    const work = { stageTop: 196, stageBottom: 504, headerBottom: 67, viewportHeight: 900 };
+    const at = (ownTop: number) => stageFrame({ ...work, ownTop, nextTop: ownTop + 484 });
+    expect(at(201).scroll).toBeLessThan(1);
+    expect(at(200).scroll).toBe(1);
+    // Fully faded in once the section top reaches the stage top, then holds until the fade at 20.
+    expect(at(196)).toEqual({ scroll: 1, opacity: 1 });
+    expect(at(20)).toEqual({ scroll: 1, opacity: 1 });
+    expect(at(19).opacity).toBeLessThan(1);
+  });
+
+  it('compresses drafting and the hold when the next block is close, never delaying the fade', () => {
+    // Next block 100px below the section top: fade starts at 544, 100px after drafting starts at 644.
+    const at = (ownTop: number) => stageFrame({ ...stage, ownTop, nextTop: ownTop + 100 });
+    expect(at(595).scroll).toBeLessThan(1);
+    expect(at(594).scroll).toBe(1);
+    // Fade-out runs on schedule: at ownTop 400 the next block (500) is 144px into the 364px stage.
+    expect(at(400).opacity).toBeCloseTo(1 - 144 / 364);
   });
 
   it('section: crossfades out as the next content block crosses the stage', () => {

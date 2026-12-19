@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   type Drawing,
@@ -83,7 +83,9 @@ export default function Draft({ drawing, side = 'right', loadStep = 0, staticBel
   });
 
   // Upgrade to the fixed stage only with motion allowed and at or above the static breakpoint.
-  useEffect(() => {
+  // Layout effects: staging and the first staged frame both commit before paint, so the finished inline
+  // drawing never blanks for a frame while the portaled SVG waits at its CSS opacity of 0.
+  useLayoutEffect(() => {
     const reduce = window.matchMedia(REDUCE);
     const narrow = window.matchMedia(narrowQuery(staticBelow));
     const update = () => setStaged(!reduce.matches && !narrow.matches);
@@ -96,7 +98,7 @@ export default function Draft({ drawing, side = 'right', loadStep = 0, staticBel
     };
   }, [staticBelow]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = rootRef.current;
     const svg = svgRef.current;
     if (!staged || !root || !svg) return;
@@ -149,6 +151,7 @@ export default function Draft({ drawing, side = 'right', loadStep = 0, staticBel
         stageTop: m.top,
         stageBottom: m.top + height,
         headerBottom: m.headerBottom,
+        viewportHeight: window.innerHeight,
         heroHeight: m.heroHeight,
       });
       state.scroll = frame.scroll;

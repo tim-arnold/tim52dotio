@@ -15,9 +15,11 @@ if (typeof global.MessageChannel === 'undefined') {
   class FakeMessagePort {
     onmessage = null
     postMessage(data) {
-      if (this._other && this._other.onmessage) {
-        this._other.onmessage({ data })
-      }
+      setTimeout(() => {
+        if (this._other && this._other.onmessage) {
+          this._other.onmessage({ data })
+        }
+      }, 0)
     }
   }
   global.MessageChannel = class FakeMessageChannel {

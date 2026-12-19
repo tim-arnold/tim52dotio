@@ -1,0 +1,59 @@
+.draft {
+  position: relative;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.right {
+  margin-left: auto;
+}
+
+.left {
+  margin-right: auto;
+}
+
+.grid {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--grid-cell) var(--grid-cell);
+  background-position: -1px -1px;
+  mask-image: radial-gradient(closest-side, #000 65%, transparent);
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.stroke {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.55;
+  stroke-width: 1.25;
+  stroke-linecap: square;
+}
+
+.marker {
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+@media (max-width: 767px) {
+  .draft {
+    width: 100% !important;
+    height: auto !important;
+    margin: 2rem 0 0;
+    opacity: 0.5;
+  }
+
+  .svg {
+    width: 100%;
+    height: auto;
+  }
+
+  .grid {
+    background: none;
+  }
+}

@@ -1,4 +1,34 @@
 import '@testing-library/jest-dom'
+import { TextEncoder, TextDecoder } from 'node:util'
+
+// jsdom doesn't expose TextEncoder/TextDecoder, which react-dom/server needs internally.
+if (typeof global.TextEncoder === 'undefined') {
+  global.TextEncoder = TextEncoder
+}
+if (typeof global.TextDecoder === 'undefined') {
+  global.TextDecoder = TextDecoder
+}
+
+// jsdom doesn't expose MessageChannel, which react-dom/server needs internally.
+// A minimal synchronous polyfill is enough for renderToStaticMarkup in tests.
+if (typeof global.MessageChannel === 'undefined') {
+  class FakeMessagePort {
+    onmessage = null
+    postMessage(data) {
+      if (this._other && this._other.onmessage) {
+        this._other.onmessage({ data })
+      }
+    }
+  }
+  global.MessageChannel = class FakeMessageChannel {
+    constructor() {
+      this.port1 = new FakeMessagePort()
+      this.port2 = new FakeMessagePort()
+      this.port1._other = this.port2
+      this.port2._other = this.port1
+    }
+  }
+}
 
 // Mock IntersectionObserver
 global.IntersectionObserver = class IntersectionObserver {

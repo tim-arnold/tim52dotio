@@ -7,6 +7,8 @@ import {
   pointAt,
   rect,
   routeFrame,
+  approach,
+  HERO_HOLD,
   minHold,
   snap,
   stageFrame,
@@ -110,12 +112,11 @@ describe('fixed stage math', () => {
   it('hero: fully visible, drafts as the hero scrolls, and fades as the next content block crosses the stage', () => {
     const hero = { ...stage, heroHeight: 820 };
     // Next content block starts 948px below the hero top.
-    expect(stageFrame({ ...hero, ownTop: 72, nextTop: 1020 })).toEqual({ scroll: 0, opacity: 1 });
-    // Fade starts at 644 - 948 = -304. A full 180px hold would end drafting at -124, but that leaves the
-    // drafting window less than half the 304px available, so the hold compresses to 152 (end -152).
-    expect(stageFrame({ ...hero, ownTop: -151, nextTop: 797 }).scroll).toBeLessThan(1);
-    expect(stageFrame({ ...hero, ownTop: -152, nextTop: 796 })).toEqual({ scroll: 1, opacity: 1 });
-    expect(stageFrame({ ...hero, ownTop: -304, nextTop: 644 })).toEqual({ scroll: 1, opacity: 1 });
+    expect(stageFrame({ ...hero, ownTop: 72, nextTop: 1020 })).toEqual({ scroll: 0, opacity: 1, fading: false });
+    // Fade starts at 644 - 948 = -304. The hero holds for 4 cells (112px), so drafting ends at -192.
+    expect(stageFrame({ ...hero, ownTop: -191, nextTop: 757 }).scroll).toBeLessThan(1);
+    expect(stageFrame({ ...hero, ownTop: -192, nextTop: 756 })).toEqual({ scroll: 1, opacity: 1, fading: false });
+    expect(stageFrame({ ...hero, ownTop: -304, nextTop: 644 })).toEqual({ scroll: 1, opacity: 1, fading: false });
     const mid = stageFrame({ ...hero, ownTop: -486, nextTop: 462 });
     expect(mid.opacity).toBeCloseTo(0.5);
     expect(stageFrame({ ...hero, ownTop: -700, nextTop: 248 }).opacity).toBe(0);
@@ -129,7 +130,7 @@ describe('fixed stage math', () => {
 
   it('section: fades in and starts drafting as its top crosses the stage', () => {
     const before = stageFrame({ ...stage, ownTop: 700, nextTop: null });
-    expect(before).toEqual({ scroll: 0, opacity: 0 });
+    expect(before).toEqual({ scroll: 0, opacity: 0, fading: false });
     const mid = stageFrame({ ...stage, ownTop: 462, nextTop: null });
     expect(mid.opacity).toBeCloseTo(0.5);
     expect(mid.scroll).toBeGreaterThan(0);
@@ -138,7 +139,7 @@ describe('fixed stage math', () => {
 
   it('section: finishes drafting at stageTop minus the stage height, or the header, whichever comes first', () => {
     // stageTop - band = 280 - 364 = -84; header (72) is reached first.
-    expect(stageFrame({ ...stage, ownTop: 72, nextTop: null })).toEqual({ scroll: 1, opacity: 1 });
+    expect(stageFrame({ ...stage, ownTop: 72, nextTop: null })).toEqual({ scroll: 1, opacity: 1, fading: false });
     const tall = { stageTop: 400, stageBottom: 500, headerBottom: 72, viewportHeight: 900 };
     expect(stageFrame({ ...tall, ownTop: 300, nextTop: null }).scroll).toBe(1);
     expect(stageFrame({ ...tall, ownTop: 301, nextTop: null }).scroll).toBeLessThan(1);
@@ -151,13 +152,18 @@ describe('fixed stage math', () => {
 
   // Measured at 1440x900: header 67, stage 196..560 for the 364px hero, hero 820 tall at top 67,
   // about content 948px below the hero top, so the fade starts at ownTop 560 - 948 = -388.
-  it('hero at 1440x900: finishes drafting 180px of scroll before it fades', () => {
+  it('hero at 1440x900: drafts until 112px of scroll before it fades, so the interior gets more distance', () => {
     const hero = { stageTop: 196, stageBottom: 560, headerBottom: 67, viewportHeight: 900, heroHeight: 820 };
     const at = (ownTop: number) => stageFrame({ ...hero, ownTop, nextTop: ownTop + 948 });
-    expect(at(-207).scroll).toBeLessThan(1);
-    expect(at(-208)).toEqual({ scroll: 1, opacity: 1 });
-    expect(at(-388)).toEqual({ scroll: 1, opacity: 1 });
-    expect(at(-389).opacity).toBeLessThan(1);
+    expect(HERO_HOLD).toBe(112);
+    // Drafting runs from ownTop 0 to -276 (276px of scroll), then holds 112px until the fade at -388.
+    expect(at(-138).scroll).toBeCloseTo(0.5);
+    expect(at(-275).scroll).toBeLessThan(1);
+    expect(at(-276)).toEqual({ scroll: 1, opacity: 1, fading: false });
+    expect(at(-388)).toEqual({ scroll: 1, opacity: 1, fading: false });
+    const fading = at(-389);
+    expect(fading.opacity).toBeLessThan(1);
+    expect(fading.fading).toBe(true);
   });
 
   // Measured at 1440x900: the 308px work drawing on a 196..504 stage, project cards 484px below the
@@ -168,9 +174,39 @@ describe('fixed stage math', () => {
     expect(at(201).scroll).toBeLessThan(1);
     expect(at(200).scroll).toBe(1);
     // Fully faded in once the section top reaches the stage top, then holds until the fade at 20.
-    expect(at(196)).toEqual({ scroll: 1, opacity: 1 });
-    expect(at(20)).toEqual({ scroll: 1, opacity: 1 });
+    expect(at(196)).toEqual({ scroll: 1, opacity: 1, fading: false });
+    expect(at(20)).toEqual({ scroll: 1, opacity: 1, fading: false });
     expect(at(19).opacity).toBeLessThan(1);
+  });
+
+  // Measured at 1440x900: the 364px services drawing on a 196..560 stage. Its fade began at scroll 2024
+  // with the services section at document top 1679 (ownTop -345), so the work content is 905px below it.
+  it('fadeLead moves the whole fade window earlier, and drafting still holds before it', () => {
+    const services = { stageTop: 196, stageBottom: 560, headerBottom: 67, viewportHeight: 900 };
+    const at = (ownTop: number, fadeLead?: number) =>
+      stageFrame({ ...services, ownTop, nextTop: ownTop + 905, fadeLead });
+    // Without a lead, the fade runs while the work content top goes 560 -> 196: ownTop -345 -> -709.
+    expect(at(-345).opacity).toBe(1);
+    expect(at(-346).opacity).toBeLessThan(1);
+    expect(at(-709).opacity).toBe(0);
+    // A 168px lead shifts both ends by 168: ownTop -177 -> -541, still 364px long.
+    expect(at(-177, 168)).toEqual({ scroll: 1, opacity: 1, fading: false });
+    expect(at(-178, 168).fading).toBe(true);
+    expect(at(-359, 168).opacity).toBeCloseTo(0.5);
+    expect(at(-541, 168).opacity).toBe(0);
+  });
+
+  it('fadeLead pulls drafting earlier when the hold would otherwise overlap the fade', () => {
+    const at = (ownTop: number, fadeLead?: number) => stageFrame({ ...stage, ownTop, nextTop: ownTop + 300, fadeLead });
+    // Next block 300px below: the fade starts at ownTop 644 - 300 = 344, or 512 with a 168px lead.
+    // No lead: the hold compresses to half of 644 - 344 = 300, so drafting ends at 344 + 150 = 494.
+    expect(at(495).scroll).toBeLessThan(1);
+    expect(at(494).scroll).toBe(1);
+    // With the lead: half of 644 - 512 = 132, so drafting ends at 512 + 66 = 578, before the earlier fade.
+    expect(at(579, 168).scroll).toBeLessThan(1);
+    expect(at(578, 168).scroll).toBe(1);
+    expect(at(512, 168).fading).toBe(false);
+    expect(at(511, 168).fading).toBe(true);
   });
 
   it('compresses drafting and the hold when the next block is close, never delaying the fade', () => {
@@ -187,5 +223,38 @@ describe('fixed stage math', () => {
     expect(stageFrame({ ...stage, ownTop: -700, nextTop: 200 }).opacity).toBe(0);
     // The last drawing on a page holds.
     expect(stageFrame({ ...stage, ownTop: -700, nextTop: null }).opacity).toBe(1);
+  });
+});
+
+describe('drafting smoothing', () => {
+  it('eases toward the target with a 0.8s time constant', () => {
+    // After one time constant, about 63% of the gap is closed.
+    expect(approach(0, 1, 0.8)).toBeCloseTo(1 - Math.exp(-1), 2);
+    expect(approach(0, 1, 0.016)).toBeGreaterThan(0);
+    expect(approach(0, 1, 0.016)).toBeLessThan(0.05);
+  });
+
+  it('rewinds the same way', () => {
+    const v = approach(1, 0, 0.4);
+    expect(v).toBeGreaterThan(0);
+    expect(v).toBeLessThan(1);
+  });
+
+  it('converges exactly and never overshoots', () => {
+    let v = 0;
+    let frames = 0;
+    while (v !== 1 && frames < 1000) {
+      v = approach(v, 1, 1 / 60);
+      expect(v).toBeLessThanOrEqual(1);
+      frames++;
+    }
+    expect(v).toBe(1);
+    // Settles within about 3 seconds at 60fps rather than crawling through an exponential tail.
+    expect(frames).toBeLessThan(180);
+  });
+
+  it('returns the target when already there or when no time has passed', () => {
+    expect(approach(0.5, 0.5, 0.016)).toBe(0.5);
+    expect(approach(0.2, 0.7, 0)).toBe(0.2);
   });
 });

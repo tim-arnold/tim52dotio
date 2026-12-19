@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  approach,
   type Drawing,
   GRID_CELL,
   pathData,
@@ -20,6 +21,8 @@ interface DraftProps {
   side?: 'left' | 'right';
   loadStep?: number;
   staticBelow?: number;
+  /** Starts this drawing's fade-out this many px of scroll earlier (the whole fade window shifts). */
+  fadeLead?: number;
   className?: string;
 }
 
@@ -68,7 +71,14 @@ function nextBlock(root: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export default function Draft({ drawing, side = 'right', loadStep = 0, staticBelow = 1024, className }: DraftProps) {
+export default function Draft({
+  drawing,
+  side = 'right',
+  loadStep = 0,
+  staticBelow = 1024,
+  fadeLead = 0,
+  className,
+}: DraftProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const pathRefs = useRef<(SVGPathElement | null)[]>([]);
@@ -106,7 +116,8 @@ export default function Draft({ drawing, side = 'right', loadStep = 0, staticBel
     const section = root.closest('section') ?? root;
     const header = document.querySelector<HTMLElement>('[data-site-header]');
     const isHero = loadStep > 0;
-    const state = { load: isHero ? 0 : 1, scroll: 0 };
+    // `target` is the scroll-derived drafting progress; `shown` eases toward it (see approach()).
+    const state = { load: isHero ? 0 : 1, target: 0, shown: 0 };
 
     const measure = () => {
       const headerBottom = header?.offsetHeight ?? 0;
@@ -126,7 +137,7 @@ export default function Draft({ drawing, side = 'right', loadStep = 0, staticBel
     };
 
     const draw = () => {
-      const t = timeline(state.load, state.scroll, loadStep);
+      const t = timeline(state.load, state.shown, loadStep);
       drawing.routes.forEach((route, i) => {
         const frame = routeFrame(route, t);
         const path = pathRefs.current[i];
@@ -142,7 +153,19 @@ export default function Draft({ drawing, side = 'right', loadStep = 0, staticBel
       });
     };
 
+    // Eases `shown` toward `target` on rAF; runs only while they differ, so nothing ticks while idle.
+    let smoothRaf = 0;
+    let last = 0;
+    const smooth = (now: number) => {
+      state.shown = approach(state.shown, state.target, Math.max(0, now - last) / 1000);
+      last = now;
+      draw();
+      smoothRaf = state.shown === state.target ? 0 : requestAnimationFrame(smooth);
+    };
+
     let m = measure();
+    // Snap instead of easing on mount and after layout changes; easing is for scrolling.
+    let snapNext = true;
     const update = () => {
       const y = window.scrollY;
       const frame = stageFrame({
@@ -152,17 +175,32 @@ export default function Draft({ drawing, side = 'right', loadStep = 0, staticBel
         stageBottom: m.top + height,
         headerBottom: m.headerBottom,
         viewportHeight: window.innerHeight,
+        fadeLead,
         heroHeight: m.heroHeight,
       });
-      state.scroll = frame.scroll;
+      state.target = frame.scroll;
+      // Opacity stays directly scroll-linked so crossfades never lag.
       svg.style.opacity = `${frame.opacity}`;
-      draw();
+      // Never let a fading drawing look unfinished.
+      if (snapNext || frame.fading) {
+        snapNext = false;
+        state.shown = state.target;
+        cancelAnimationFrame(smoothRaf);
+        smoothRaf = 0;
+        draw();
+      } else if (state.shown !== state.target && !smoothRaf) {
+        last = performance.now();
+        smoothRaf = requestAnimationFrame(smooth);
+      }
     };
     update();
 
     let raf = 0;
     const schedule = (remeasure: boolean) => () => {
-      if (remeasure) m = measure();
+      if (remeasure) {
+        m = measure();
+        snapNext = true;
+      }
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
@@ -195,11 +233,12 @@ export default function Draft({ drawing, side = 'right', loadStep = 0, staticBel
       cancelled = true;
       tween?.kill();
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(smoothRaf);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       observer?.disconnect();
     };
-  }, [staged, drawing, height, loadStep, side]);
+  }, [staged, drawing, height, loadStep, side, fadeLead]);
 
   const svg = (
     <svg

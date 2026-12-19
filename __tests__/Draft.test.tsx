@@ -26,6 +26,10 @@ function setMedia({ reduce = false, narrow = false } = {}) {
   }));
 }
 
+const setScrollY = (value: number) => Object.defineProperty(window, 'scrollY', { configurable: true, value });
+
+afterEach(() => setScrollY(0));
+
 beforeEach(() => {
   mockTo.mockReset().mockReturnValue({ kill: jest.fn() });
   mockRegister.mockReset();
@@ -100,24 +104,80 @@ describe('Draft', () => {
     expect(svgOf().style.opacity).toBe('1');
   });
 
-  it('in section mode, is hidden before its section arrives and finished once it has', async () => {
-    const { container } = render(
-      <section>
-        <Draft drawing={servicesDrawing} />
-      </section>,
-    );
-    const section = container.querySelector('section')!;
-    Object.defineProperty(section, 'offsetTop', { configurable: true, value: 5000 });
-    window.dispatchEvent(new Event('resize'));
-    await flush();
-    expect(mockTo).not.toHaveBeenCalled();
-    expect(svgOf().style.opacity).toBe('0');
+  it('in section mode, is hidden before its section arrives, then eases to finished once it has', async () => {
+    jest.useFakeTimers();
+    try {
+      const { container } = render(
+        <section>
+          <Draft drawing={servicesDrawing} />
+        </section>,
+      );
+      const section = container.querySelector('section')!;
+      Object.defineProperty(section, 'offsetTop', { configurable: true, value: 5000 });
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+        jest.advanceTimersByTime(50);
+      });
+      expect(mockTo).not.toHaveBeenCalled();
+      expect(svgOf().style.opacity).toBe('0');
 
-    Object.defineProperty(section, 'offsetTop', { configurable: true, value: 0 });
-    window.dispatchEvent(new Event('resize'));
-    await flush();
-    expect(svgOf().style.opacity).toBe('1');
-    expect(offsets().every((o) => Number(o) === 0)).toBe(true);
+      // Scroll the section up to the top of the viewport.
+      setScrollY(5000);
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+        jest.advanceTimersByTime(100);
+      });
+      // Opacity follows scroll directly; drafting eases rather than snapping to the target.
+      expect(svgOf().style.opacity).toBe('1');
+      expect(offsets().some((o) => Number(o) > 0)).toBe(true);
+
+      act(() => {
+        jest.advanceTimersByTime(4000);
+      });
+      expect(offsets().every((o) => Number(o) === 0)).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('snaps drafting to finished once its fade-out has begun', async () => {
+    jest.useFakeTimers();
+    try {
+      const { container } = render(
+        <>
+          <section id="a">
+            <Draft drawing={servicesDrawing} />
+          </section>
+          <section id="b">
+            <Draft drawing={servicesDrawing} />
+          </section>
+        </>,
+      );
+      const [a, b] = Array.from(container.querySelectorAll('section'));
+      Object.defineProperty(a, 'offsetTop', { configurable: true, value: 5000 });
+      Object.defineProperty(b, 'offsetTop', { configurable: true, value: 10000 });
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+        jest.advanceTimersByTime(50);
+      });
+      expect(offsets().every((o) => Number(o) > 0)).toBe(true);
+
+      // A fast scroll puts section a at the top with section b already crossing a's stage, so a is fading.
+      Object.defineProperty(b, 'offsetTop', { configurable: true, value: 5200 });
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+        jest.advanceTimersByTime(50);
+      });
+      setScrollY(5000);
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+        jest.advanceTimersByTime(20);
+      });
+      expect(Number(svgOf().style.opacity)).toBeLessThan(1);
+      expect(offsets().every((o) => Number(o) === 0)).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('falls back to the finished inline drawing if GSAP fails', async () => {

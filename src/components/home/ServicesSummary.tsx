@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Draft from '@/components/draft/Draft';
 import { servicesDrawing } from '@/components/draft/drawings';
+import { GRID_CELL } from '@/components/draft/geometry';
 import type { ServiceCard } from '@/lib/sanity.queries';
 import styles from '@/styles/components/home.module.scss';
 
@@ -24,7 +25,8 @@ export default function ServicesSummary({ services }: { services: ServiceCard[] 
             ))}
           </ul>
         </div>
-        <Draft drawing={servicesDrawing} side="left" />
+        {/* Fades out six cells early so it clears before the Selected work drawing arrives. */}
+        <Draft drawing={servicesDrawing} side="left" fadeLead={GRID_CELL * 6} />
       </div>
     </section>
   );

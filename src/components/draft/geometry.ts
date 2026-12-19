@@ -125,6 +125,8 @@ export interface StageInput {
   stageBottom: number;
   headerBottom: number;
   viewportHeight: number;
+  /** Starts (and ends) the fade-out this many px of scroll earlier. Default 0. */
+  fadeLead?: number;
   /** Set for the hero drawing, which is visible from load and drafts as the hero scrolls away. */
   heroHeight?: number;
 }
@@ -133,6 +135,8 @@ export interface StageFrame {
   /** Scroll share of the drafting timeline, 0..1. */
   scroll: number;
   opacity: number;
+  /** True once the fade-out has begun. Drafting is always finished by then. */
+  fading: boolean;
 }
 
 /** Minimum scroll distance a finished drawing holds at full opacity before it fades. */
@@ -140,13 +144,16 @@ export function minHold(viewportHeight: number, cell = GRID_CELL): number {
   return Math.max(cell * 6, viewportHeight * 0.2);
 }
 
+/** The hero's shorter hold, which gives its scroll-drafted interior more distance. */
+export const HERO_HOLD = GRID_CELL * 4;
+
 /**
  * Own-top value at which drafting should end: `preferred`, but early enough to hold the finished drawing
- * for `minHold` before the fade starts. When space is short, the hold shrinks to at most half the distance
+ * for `minHoldPx` before the fade starts. When space is short, the hold shrinks to at most half the distance
  * from `start` to the fade, so drafting keeps the other half; the fade itself is never delayed.
  */
-function draftEnd(start: number, preferred: number, fadeStart: number, viewportHeight: number): number {
-  const hold = Math.min(minHold(viewportHeight), (start - fadeStart) / 2);
+function draftEnd(start: number, preferred: number, fadeStart: number, minHoldPx: number): number {
+  const hold = Math.min(minHoldPx, (start - fadeStart) / 2);
   return Math.min(start, Math.max(preferred, fadeStart + hold));
 }
 
@@ -157,20 +164,39 @@ export function stageFrame({
   stageBottom: bottom,
   headerBottom,
   viewportHeight,
+  fadeLead = 0,
   heroHeight,
 }: StageInput): StageFrame {
   const band = bottom - top;
   // Fade out as the next content block crosses the stage; the last drawing holds.
-  const fadeOut = nextTop === null ? 1 : 1 - bandProgress(nextTop, bottom, top);
+  const fadeOut = nextTop === null ? 1 : 1 - bandProgress(nextTop, bottom + fadeLead, top + fadeLead);
   // Own-section top at which that fade begins. Drafting finishes, and holds, before then.
-  const fadeStart = nextTop === null ? -Infinity : bottom - (nextTop - ownTop);
+  const fadeStart = nextTop === null ? -Infinity : bottom + fadeLead - (nextTop - ownTop);
 
   if (heroHeight !== undefined) {
-    const end = draftEnd(0, -heroHeight / 2, fadeStart, viewportHeight);
-    return { scroll: bandProgress(ownTop, 0, end), opacity: fadeOut };
+    const end = draftEnd(0, -heroHeight / 2, fadeStart, HERO_HOLD);
+    return { scroll: bandProgress(ownTop, 0, end), opacity: fadeOut, fading: fadeOut < 1 };
   }
 
   const fadeIn = bandProgress(ownTop, bottom, top);
-  const end = draftEnd(bottom, Math.max(top - band, headerBottom), fadeStart, viewportHeight);
-  return { scroll: bandProgress(ownTop, bottom, end), opacity: Math.min(fadeIn, fadeOut) };
+  const end = draftEnd(bottom, Math.max(top - band, headerBottom), fadeStart, minHold(viewportHeight));
+  return { scroll: bandProgress(ownTop, bottom, end), opacity: Math.min(fadeIn, fadeOut), fading: fadeOut < 1 };
+}
+
+/* Drafting smoothing. The displayed drafting progress eases toward the scroll-derived target so a fast
+   scroll plays out at a readable pace. Opacity is not smoothed. */
+
+const SMOOTH_SECONDS = 0.8;
+// Minimum speed (timeline units per second), so the exponential tail settles instead of crawling.
+const SMOOTH_MIN_RATE = 0.12;
+const SMOOTH_EPSILON = 0.001;
+
+/** Moves `current` toward `target` over `dt` seconds; returns exactly `target` once within epsilon. */
+export function approach(current: number, target: number, dt: number): number {
+  const gap = target - current;
+  if (Math.abs(gap) < SMOOTH_EPSILON) return target;
+  if (dt <= 0) return current;
+  const step = Math.max(Math.abs(gap) * (1 - Math.exp(-dt / SMOOTH_SECONDS)), SMOOTH_MIN_RATE * dt);
+  if (step >= Math.abs(gap) - SMOOTH_EPSILON) return target;
+  return current + Math.sign(gap) * step;
 }

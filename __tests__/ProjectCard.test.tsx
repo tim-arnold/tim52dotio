@@ -19,7 +19,8 @@ const project: Project = {
 describe('ProjectCard', () => {
   it('is one link to the live site that announces the new tab', () => {
     render(<ProjectCard project={project} />);
-    const link = screen.getByRole('link', { name: 'Ocean Conservancy - Shark Week (opens in a new tab)' });
+    const link = screen.getByRole('link');
+    expect(link).toHaveAccessibleName(new RegExp(`${project.title}.*\\(opens in a new tab\\)`));
     expect(link).toHaveAttribute('href', 'https://example.org/shark-week');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');

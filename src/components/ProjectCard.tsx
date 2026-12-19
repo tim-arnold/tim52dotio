@@ -19,13 +19,7 @@ export default function ProjectCard({
   const Heading = headingLevel;
   return (
     <article className={styles.card}>
-      <a
-        href={project.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={styles.link}
-        aria-label={`${project.title} (opens in a new tab)`}
-      >
+      <a href={project.url} target="_blank" rel="noopener noreferrer" className={styles.link}>
         <div className={styles.media}>
           <Image
             src={screenshotUrl(project)}
@@ -52,6 +46,7 @@ export default function ProjectCard({
           <span className={styles.cta} aria-hidden="true">
             Visit site ↗
           </span>
+          <span className="sr-only"> (opens in a new tab)</span>
         </div>
       </a>
     </article>

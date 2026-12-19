@@ -1,6 +1,4 @@
 import { createClient } from '@sanity/client'
-import imageUrlBuilder from '@sanity/image-url'
-import { SanityImageSource } from '@sanity/image-url/lib/types/types'
 
 export const client = createClient({
   projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID || 'gwofhlpz',
@@ -9,10 +7,3 @@ export const client = createClient({
   useCdn: false, // Set to false for static export to get fresh data at build time
   token: process.env.SANITY_API_READ_TOKEN,
 })
-
-// Helper function to build image URLs
-const builder = imageUrlBuilder(client)
-
-export function urlFor(source: SanityImageSource) {
-  return builder.image(source)
-}

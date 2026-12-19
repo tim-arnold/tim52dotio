@@ -46,7 +46,7 @@ export default function AboutStats() {
               </div>
             ))}
           </dl>
-          <p className={styles.footnote}>* We can't all be perfect all the time.</p>
+          <p className={styles.footnote}>* We can&apos;t all be perfect all the time.</p>
         </div>
       </div>
     </section>

@@ -1,0 +1,47 @@
+.section {
+  padding: var(--section-space) 0;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 5rem;
+}
+
+.inner {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(2rem, 6vw, 5rem);
+
+  @media (max-width: 1023px) {
+    flex-direction: column;
+  }
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  max-width: 40rem;
+}
+
+.heading {
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+}
+
+.pitch {
+  margin: 1rem 0 0.75rem;
+  color: var(--fg-muted);
+  font-size: 1.125rem;
+}
+
+.availability {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.email {
+  margin: 0.75rem 0 2rem;
+
+  a {
+    color: var(--fg);
+    font-weight: 700;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 0.25em;
+  }
+}

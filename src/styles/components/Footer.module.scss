@@ -1,0 +1,29 @@
+.footer {
+  padding: 2.5rem 0;
+  border-top: 1px solid var(--line);
+  color: var(--fg-faint);
+  font-size: 0.9rem;
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.social {
+  display: flex;
+  gap: 1.5rem;
+  list-style: none;
+
+  a {
+    color: var(--fg-muted);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--fg);
+    }
+  }
+}

@@ -27,6 +27,12 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
     expect(contrastRatio(hexToRgb(color.onAccent), hexToRgb(color.accent))).toBeCloseTo(9.07, 1);
   });
 
+  it('error text (#ff9a9a) on background is about 8.5:1 and clears AA', () => {
+    const ratio = contrastRatio(hexToRgb('#ff9a9a'), bg);
+    expect(ratio).toBeCloseTo(8.5, 1);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('rejects malformed hex', () => {
     expect(() => hexToRgb('#12')).toThrow('Invalid hex color');
   });

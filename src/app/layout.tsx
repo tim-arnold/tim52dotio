@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
 import "../styles/globals/globals.scss";
 import ErrorBoundary from "../components/ErrorBoundary";
-import ContactForm from "../components/ContactForm";
+import ContactSection from "../components/ContactSection";
+import Footer from "../components/Footer";
 import Navigation from "../components/Navigation";
 import ScrollReveal from "../components/ScrollReveal";
 
@@ -95,12 +96,8 @@ export default function RootLayout({
         <ScrollReveal />
         <Navigation />
         {children}
-        <footer id="footer" className="footer">
-          <div className="container">
-            <ContactForm />
-            <p>&copy; 2026 Tim Arnold. All rights reserved.</p>
-          </div>
-        </footer>
+        <ContactSection />
+        <Footer />
       </ErrorBoundary>
       </body>
       </html>

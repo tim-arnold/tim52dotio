@@ -93,7 +93,7 @@ export default function ContactForm({ className }: ContactFormProps) {
                     'error-callback': () => {
                         setTurnstileToken('');
                     },
-                    theme: 'light',
+                    theme: 'dark',
                     size: 'normal'
                 });
                 setTurnstileWidgetId(widgetId);
@@ -272,15 +272,6 @@ export default function ContactForm({ className }: ContactFormProps) {
 
     return (
         <div ref={formRef} className={`${styles.contactForm} ${className || ''}`}>
-            <div className={styles.formLayout}>
-            <div className={styles.formLabel}>
-                <h2>Ready to Stop Wrestling with Technology?</h2>
-                <p>
-                    Whether you need someone to lead your tech team, build your website,
-                    or just figure out why nothing works the way it&apos;s supposed to —
-                    I&apos;m here to help. Currently available for fractional or project-based work.
-                </p>
-            </div>
             <div className={styles.formContent}>
             
             {submitStatus === 'success' && (
@@ -387,7 +378,6 @@ export default function ContactForm({ className }: ContactFormProps) {
                 </button>
             </form>
             </div>{/* formContent */}
-            </div>{/* formLayout */}
         </div>
     );
 }

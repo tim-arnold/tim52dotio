@@ -1,11 +1,11 @@
 {
-  "name": "tim52.io - Tim Arnold's Personal Website",
+  "name": "tim52.io: Tim Arnold, nonprofit technology",
   "short_name": "tim52.io",
-  "description": "A website that is about Tim. And a cow.",
+  "description": "Fractional technology leadership, websites, audits, and tech stack evaluations for nonprofits.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0a0a",
-  "theme_color": "#c5cd57",
+  "background_color": "#1d1a19",
+  "theme_color": "#1d1a19",
   "orientation": "portrait-primary",
   "categories": ["personalization", "productivity"],
   "icons": [

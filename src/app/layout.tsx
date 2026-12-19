@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "../styles/globals/globals.scss";
 import ErrorBoundary from "../components/ErrorBoundary";
 import ContactForm from "../components/ContactForm";
@@ -7,14 +7,11 @@ import Navigation from "../components/Navigation";
 import PageTransition from "../components/PageTransition";
 import ScrollReveal from "../components/ScrollReveal";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const archivo = Archivo({
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  variable: "--font-archivo",
+  axes: ["wdth"],
+  display: "swap",
 });
 
 // Define your production URL
@@ -76,12 +73,12 @@ export const metadata: Metadata = {
   },
   manifest: "/manifest.json",
   other: {
-    "theme-color": "#c5cd57",
+    "theme-color": "#1d1a19",
     "apple-mobile-web-app-capable": "yes",
-    "apple-mobile-web-app-status-bar-style": "default",
+    "apple-mobile-web-app-status-bar-style": "black-translucent",
     "apple-mobile-web-app-title": "tim52.io",
     "mobile-web-app-capable": "yes",
-    "msapplication-TileColor": "#c5cd57",
+    "msapplication-TileColor": "#1d1a19",
   },
 };
 
@@ -94,7 +91,7 @@ export default function RootLayout({
 }>) {
   return (
       <html lang="en" suppressHydrationWarning={true}>
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body className={archivo.variable}>
       <ErrorBoundary>
         <ScrollReveal />
         <PageTransition>

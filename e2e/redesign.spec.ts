@@ -30,10 +30,10 @@ test('home sections render proof first', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Technology that works for your mission.');
 });
 
-test('nav Contact link reaches the contact section from an inner page', async ({ page }) => {
+test('contact section closes inner pages without a nav link', async ({ page }) => {
   await page.goto('/services');
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Contact' }).click();
-  await expect(page.locator('#contact')).toBeInViewport();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Contact' })).toHaveCount(0);
+  await expect(page.locator('#contact')).toHaveCount(1);
 });
 
 test('home service cards deep-link to their services row', async ({ page }) => {

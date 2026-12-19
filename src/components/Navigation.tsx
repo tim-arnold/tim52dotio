@@ -9,7 +9,6 @@ import styles from '@/styles/components/Navigation.module.scss';
 export const NAV_LINKS = [
   { href: '/portfolio', label: 'Work' },
   { href: '/services', label: 'Services' },
-  { href: '#contact', label: 'Contact' },
 ] as const;
 
 function NavItem({

@@ -19,12 +19,12 @@ describe('Navigation', () => {
     expect(screen.getByRole('link', { name: 'tim52, home' })).toBeInTheDocument();
   });
 
-  it('links to Work, Services, and Contact only', () => {
+  it('links to Work and Services only', () => {
     render(<Navigation />);
-    expect(NAV_LINKS.map((l) => l.label)).toEqual(['Work', 'Services', 'Contact']);
+    expect(NAV_LINKS.map((l) => l.label)).toEqual(['Work', 'Services']);
     expect(screen.getByRole('link', { name: 'Work' })).toHaveAttribute('href', '/portfolio');
     expect(screen.getByRole('link', { name: 'Services' })).toHaveAttribute('href', '/services');
-    expect(screen.getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '#contact');
+    expect(screen.queryByRole('link', { name: 'Contact' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /code/i })).not.toBeInTheDocument();
   });
 
@@ -66,11 +66,11 @@ describe('Navigation', () => {
     const toggle = screen.getByRole('button', { name: 'Open menu' });
     fireEvent.click(toggle);
     const panel = document.getElementById('mobile-menu')!;
-    within(panel).getByRole('link', { name: 'Contact' }).focus();
+    within(panel).getByRole('link', { name: 'Services' }).focus();
     fireEvent.keyDown(document, { key: 'Tab' });
     expect(toggle).toHaveFocus();
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-    expect(within(panel).getByRole('link', { name: 'Contact' })).toHaveFocus();
+    expect(within(panel).getByRole('link', { name: 'Services' })).toHaveFocus();
   });
 
   it('closes the menu when a link is chosen', () => {
@@ -78,7 +78,7 @@ describe('Navigation', () => {
     const toggle = screen.getByRole('button', { name: 'Open menu' });
     fireEvent.click(toggle);
     const panel = document.getElementById('mobile-menu')!;
-    fireEvent.click(within(panel).getByRole('link', { name: 'Contact' }));
+    fireEvent.click(within(panel).getByRole('link', { name: 'Services' }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 });

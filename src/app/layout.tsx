@@ -18,11 +18,11 @@ const siteUrl = "https://tim52.io"; // Replace with your actual domain
 
 export const metadata: Metadata = {
   title: {
-    default: "Tim Arnold - Web Developer & Tech Leader | tim52.io",
-    template: "%s | Tim Arnold - tim52.io"
+    default: "Tim Arnold: Technology that works for your mission | tim52.io",
+    template: "%s | Tim Arnold, tim52.io"
   },
-  description: "Experienced web developer and tech leader specializing in accessibility, performance, and team management. 25+ years building websites for nonprofits and agencies.",
-  keywords: ["web developer", "frontend developer", "full stack developer", "tech leader", "accessibility", "performance", "nonprofit web development", "agency work", "Tim Arnold"],
+  description: "Fractional Director of Technology for nonprofits and advocacy organizations: technology leadership, websites, audits, and tech stack evaluations. 20+ years in nonprofit tech.",
+  keywords: ["fractional director of technology", "nonprofit technology", "nonprofit web development", "website audit", "tech stack evaluation", "advocacy technology", "accessibility", "Tim Arnold"],
   authors: [{ name: "Tim Arnold", url: "https://tim52.io" }],
   creator: "Tim Arnold",
   metadataBase: new URL(siteUrl),
@@ -42,24 +42,24 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    title: "Tim Arnold - Web Developer & Tech Leader",
-    description: "Experienced web developer and tech leader specializing in accessibility, performance, and team management. 25+ years building websites for nonprofits and agencies.",
+    title: "Tim Arnold: Technology that works for your mission",
+    description: "Fractional technology leadership, websites, audits, and tech stack evaluations for nonprofits and advocacy organizations.",
     url: siteUrl,
-    siteName: "Tim Arnold - tim52.io",
+    siteName: "tim52.io",
     images: [
       {
         url: "/images/og-image.jpg",
         width: 1200,
         height: 630,
-        alt: "Tim Arnold - Web Developer and Tech Leader",
+        alt: "Tim Arnold, nonprofit technology",
       },
     ],
   },
   // Twitter metadata
   twitter: {
     card: "summary_large_image",
-    title: "Tim Arnold - Web Developer & Tech Leader",
-    description: "Experienced web developer and tech leader specializing in accessibility, performance, and team management. 25+ years building websites for nonprofits and agencies.",
+    title: "Tim Arnold: Technology that works for your mission",
+    description: "Fractional technology leadership, websites, audits, and tech stack evaluations for nonprofits and advocacy organizations.",
     images: ["/images/og-image.jpg"],
     creator: "@tim52pics",
   },

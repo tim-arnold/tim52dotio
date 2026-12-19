@@ -1,0 +1,80 @@
+import { render, screen } from '@testing-library/react';
+import AboutStats from '@/components/home/AboutStats';
+import Hero from '@/components/home/Hero';
+import SelectedWork from '@/components/home/SelectedWork';
+import ServicesSummary from '@/components/home/ServicesSummary';
+import type { Project, ServiceCard } from '@/lib/sanity.queries';
+
+jest.mock('@/components/draft/Draft', () => ({
+  __esModule: true,
+  default: () => <div data-testid="draft" />,
+}));
+
+const service: ServiceCard = {
+  _id: 's1',
+  title: 'Website Audits',
+  slug: { current: 'website-audits' },
+  bulletPoints: ['Accessibility (WCAG 2.2) testing'],
+  tagline: 'A clear-eyed report card before you redesign, not after.',
+  order: 7,
+};
+
+const project: Project = {
+  _id: 'p1',
+  title: 'Unruled Masses',
+  slug: { current: 'unruled-masses' },
+  url: 'https://unruledmasses.org',
+  screenshot: { asset: { _ref: 'image-abc123-1200x760-png', _type: 'reference' }, alt: 'Unruled Masses home page' },
+  description: 'A civic engagement platform.',
+  role: ['Full Stack'],
+  tech: ['React'],
+  company: 'Unruled Masses',
+  order: 1,
+};
+
+describe('Hero', () => {
+  it('has the approved headline, pill, and a CTA to contact', () => {
+    render(<Hero />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Technology that works for your mission.' })).toBeInTheDocument();
+    expect(screen.getByText('Nonprofit tech since 2001')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /start a conversation/i })).toHaveAttribute('href', '#contact');
+    expect(screen.getByTestId('draft')).toBeInTheDocument();
+  });
+});
+
+describe('AboutStats', () => {
+  it('shows the three stats and the footnote', () => {
+    render(<AboutStats />);
+    expect(screen.getByText('20+')).toBeInTheDocument();
+    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByText('99.9%')).toBeInTheDocument();
+    expect(screen.getByText('* The other 0.1% keeps the lights on.')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Tim Arnold' })).toBeInTheDocument();
+  });
+});
+
+describe('ServicesSummary', () => {
+  it('renders nothing when there are no services', () => {
+    const { container } = render(<ServicesSummary services={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('deep-links each service card to its services page row', () => {
+    render(<ServicesSummary services={[service]} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'How I can help' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Website Audits/ })).toHaveAttribute('href', '/services#website-audits');
+  });
+});
+
+describe('SelectedWork', () => {
+  it('renders nothing when there are no projects', () => {
+    const { container } = render(<SelectedWork projects={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows project cards with h3 titles and a link to all work', () => {
+    render(<SelectedWork projects={[project]} />);
+    expect(screen.getByRole('heading', { level: 3, name: 'Unruled Masses' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /see all work/i })).toHaveAttribute('href', '/portfolio');
+  });
+});

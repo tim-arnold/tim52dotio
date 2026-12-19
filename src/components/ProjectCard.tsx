@@ -23,7 +23,7 @@ export default function ProjectCard({
         <div className={styles.media}>
           <Image
             src={screenshotUrl(project)}
-            alt={project.screenshot.alt ?? ''}
+            alt=""
             width={1200}
             height={675}
             unoptimized
@@ -38,13 +38,13 @@ export default function ProjectCard({
           </p>
           <Heading className={styles.title}>{project.title}</Heading>
           <p className={styles.description}>{project.description}</p>
-          <ul className={styles.tech} aria-label="Technologies">
+          <ul className={styles.tech}>
             {project.tech.slice(0, MAX_TECH).map((tech) => (
               <li key={tech}>{tech}</li>
             ))}
           </ul>
-          <span className={styles.cta} aria-hidden="true">
-            Visit site ↗
+          <span className={styles.cta}>
+            Visit site <span aria-hidden="true">↗</span>
           </span>
           <span className="sr-only"> (opens in a new tab)</span>
         </div>

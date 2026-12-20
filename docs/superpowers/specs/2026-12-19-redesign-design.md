@@ -201,7 +201,7 @@ Lines on the fixed grid in the side margins beside the card grid, like small cha
 ### Copy and metadata
 
 - Root `metadata` (title, description, keywords, Open Graph, Twitter) moves from "web developer & tech leader" to nonprofit-technology positioning.
-- Home JSON-LD `Person`: `jobTitle` "Fractional Director of Technology"; `worksFor` lists Outright and Cross Country; description updated.
+- Home JSON-LD `Person`: `jobTitle` "Fractional Director of Technology"; `worksFor` lists Outright only (freelance clients are not named); description updated.
 - About copy is drafted from the current bio for Tim to edit.
 
 ---

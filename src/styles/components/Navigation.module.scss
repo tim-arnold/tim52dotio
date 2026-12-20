@@ -20,39 +20,9 @@
   max-width: var(--container);
   margin: 0 auto;
   padding: 1.25rem var(--gutter);
-
-  @media (max-width: 479px) {
-    gap: 1rem;
-  }
 }
 
-// One row at every width; at 375 the three links still fit beside the wordmark.
 .social {
-  display: flex;
-  gap: 2rem;
-  list-style: none;
-
-  @media (max-width: 479px) {
-    gap: 1rem;
-  }
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    // WCAG 2.2 target size (2.5.8): at least 24 CSS px tall; the text is wider than 24px.
-    min-height: 2rem;
-    color: var(--fg-muted);
-    font-size: 0.9375rem;
-    font-weight: 500;
-    text-decoration: none;
-    white-space: nowrap;
-
-    &:hover {
-      color: var(--fg);
-    }
-
-    @media (max-width: 479px) {
-      font-size: 0.875rem;
-    }
-  }
+  // Pulls the 36px target out so the 22px logo's right edge lines up with the container.
+  margin-right: calc((2.25rem - 22px) / -2);
 }

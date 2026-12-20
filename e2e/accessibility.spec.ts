@@ -45,26 +45,42 @@ test('skip link moves focus to main content', async ({ page }) => {
   await expect(page.locator('#main-content')).toBeFocused();
 });
 
-test.describe('header social links at 375', () => {
+test.describe('header LinkedIn logo at 375', () => {
   test.use({ viewport: { width: 375, height: 800 } });
 
-  test('fit beside the wordmark on one row, with 24px targets and no overflow', async ({ page }) => {
+  test('sits beside the wordmark on one row, with a 24px or larger target and no overflow', async ({ page }) => {
     await page.goto('/');
     const header = page.getByRole('banner');
     await expect(header.getByRole('button')).toHaveCount(0);
     const links = page.getByRole('navigation', { name: 'Social' }).getByRole('link');
-    await expect(links).toHaveCount(3);
+    await expect(links).toHaveCount(1);
+    await expect(links.first()).toHaveAccessibleName('LinkedIn (opens in a new tab)');
     const wordmark = (await header.getByRole('link', { name: 'tim52, home' }).boundingBox())!;
-    const boxes = await Promise.all((await links.all()).map(async (l) => (await l.boundingBox())!));
-    for (const box of boxes) {
-      expect(box.width).toBeGreaterThanOrEqual(24);
-      expect(box.height).toBeGreaterThanOrEqual(24);
-      expect(Math.abs(box.y - boxes[0].y)).toBeLessThan(1);
-      expect(box.x).toBeGreaterThan(wordmark.x + wordmark.width);
-      expect(box.x + box.width).toBeLessThanOrEqual(375);
-    }
+    const box = (await links.first().boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(24);
+    expect(box.height).toBeGreaterThanOrEqual(24);
+    // Same row: the logo's vertical center falls within the wordmark's height.
+    expect(box.y + box.height / 2).toBeGreaterThan(wordmark.y);
+    expect(box.y + box.height / 2).toBeLessThan(wordmark.y + wordmark.height);
+    expect(box.x).toBeGreaterThan(wordmark.x + wordmark.width);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
+});
+
+test('the LinkedIn logo is the only social link in the header and footer, and turns accent on focus', async ({ page }) => {
+  await page.goto('/');
+  for (const region of [page.getByRole('banner'), page.getByRole('contentinfo')]) {
+    await expect(region.getByRole('link', { name: /Bluesky|Instagram/ })).toHaveCount(0);
+    await expect(region.getByRole('link', { name: 'LinkedIn (opens in a new tab)' })).toHaveCount(1);
+  }
+  const link = page.getByRole('banner').getByRole('link', { name: 'LinkedIn (opens in a new tab)' });
+  const box = (await link.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(32);
+  expect(box.height).toBeGreaterThanOrEqual(32);
+  await link.focus();
+  await expect(link).toHaveCSS('color', 'rgb(47, 213, 138)');
+  await expect(link).toHaveCSS('outline-style', 'solid');
 });
 
 test('drawings render finished under reduced motion', async ({ page }) => {

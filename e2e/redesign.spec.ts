@@ -443,11 +443,12 @@ test.describe('home work carousel and project modal', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
     await expect(dialog.getByRole('link', { name: /Visit site.*\(opens in a new tab\)/ })).toHaveAttribute('target', '_blank');
-    expect(await page.evaluate(() => document.documentElement.classList.contains('modal-open'))).toBe(true);
+    await expect(page.locator('html')).toHaveClass(/(^|\s)modal-open(\s|$)/);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(card).toBeFocused();
-    expect(await page.evaluate(() => document.documentElement.classList.contains('modal-open'))).toBe(false);
+    // The class comes off in the effect cleanup, which can trail the dialog's removal by a moment.
+    await expect(page.locator('html')).not.toHaveClass(/(^|\s)modal-open(\s|$)/);
   });
 
   test('opening the modal locks scroll without shifting the page', async ({ page }) => {

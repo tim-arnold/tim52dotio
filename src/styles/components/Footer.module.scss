@@ -14,16 +14,6 @@
 }
 
 .social {
-  display: flex;
-  gap: 1.5rem;
-  list-style: none;
-
-  a {
-    color: var(--fg-muted);
-    text-decoration: none;
-
-    &:hover {
-      color: var(--fg);
-    }
-  }
+  // Pulls the 36px target out so the 22px logo's right edge lines up with the container.
+  margin-right: calc((2.25rem - 22px) / -2);
 }

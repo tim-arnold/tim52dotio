@@ -162,8 +162,8 @@ Shapes are fixed by concept; exact coordinates are finalized during implementati
 
 ### Header (site-wide)
 
-- Skip link, then the wordmark (home link) on the left and the social links on the right: **LinkedIn**, **Bluesky**, and **Instagram**, in a `<nav aria-label="Social">`. Each opens a new tab and says so in its accessible name. The same list, from one shared module (`src/lib/social.ts`), also appears in the footer.
-- No page links in the header, so there is no hamburger menu. The social links stay on one row beside the wordmark at every width, down to 375px, with targets at least 24 CSS px tall.
+- Skip link, then the wordmark (home link) on the left and a LinkedIn logo link on the right, in a `<nav aria-label="Social">`. LinkedIn is the only social link (Bluesky and Instagram were dropped). The logo is the inline "in" mark, 22px, one color via `currentColor`: `--fg`, `--accent` on hover and focus, with the global emerald focus ring. The SVG is `aria-hidden` and `focusable="false"`; the link's accessible name is "LinkedIn (opens in a new tab)". Its target is 36px square (WCAG 2.2 2.5.8 asks for 24). The same shared list (`src/lib/social.ts`, rendered by `SocialLinks.tsx`) also appears in the footer, with the same logo.
+- No page links in the header, so there is no hamburger menu. The logo stays on one row beside the wordmark at every width, down to 375px.
 - Pages are reached from the home page: the services summary links to `/services` ("All services →") and each service row, and Selected work is on the home page itself.
 - Remove the Code Samples link.
 
@@ -175,7 +175,7 @@ Shapes are fixed by concept; exact coordinates are finalized during implementati
 4. **Selected work**: a carousel of every published project by Sanity `order` (see "Selected work carousel and project modal" below). Work `<Draft>`.
 5. **Ask about working with me**: `AskAI` rendered directly (no tabs), privacy notice retained. Chat `<Draft>`.
 6. **Contact** (lives in the root layout, closes every page): left column pitch, `tim@tim52.io`, "Currently available for fractional and project work."; right column the existing `ContactForm` restyled, logic and Cloudflare function unchanged. Contact `<Draft>`.
-7. **Footer**: copyright and the social links (the same shared list as the header).
+7. **Footer**: copyright and the LinkedIn logo link (the same shared list as the header).
 
 ### Data flow
 
@@ -299,7 +299,7 @@ No schema change: `tagline` and `slug` already exist, and all six currently publ
 
 - `draft/geometry.ts`: segment lengths, `pointAt`, window-to-length mapping, reversal symmetry.
 - `Wordmark`: accessible name, home link.
-- `__tests__/Navigation.test.tsx`: wordmark and social links only; no page links, menu toggle, or Code Samples link.
+- `__tests__/Navigation.test.tsx`: wordmark and the LinkedIn logo link only; no page links, menu toggle, or Code Samples link.
 
 **E2E (Playwright)**
 

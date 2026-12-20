@@ -1,0 +1,25 @@
+.list {
+  display: flex;
+  gap: 1rem;
+  list-style: none;
+}
+
+// A 36px target (WCAG 2.2 2.5.8 asks for 24) around a 22px logo. The global focus ring applies.
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--fg);
+  transition: color 0.2s ease;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--accent);
+  }
+
+  svg {
+    display: block;
+  }
+}

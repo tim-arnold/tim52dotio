@@ -14,17 +14,21 @@ describe('Navigation (site header)', () => {
     expect(within(banner).getByRole('link', { name: 'tim52, home' })).toHaveAttribute('href', '/');
   });
 
-  it('links the social profiles in new tabs with announced names, inside a Social landmark', () => {
+  it('links LinkedIn as a logo in a new tab, with an announced name, inside a Social landmark', () => {
     render(<Navigation />);
     const social = screen.getByRole('navigation', { name: 'Social' });
     const links = within(social).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['LinkedIn', 'Bluesky', 'Instagram']);
-    SOCIAL_LINKS.forEach(({ href, label }, i) => {
-      expect(links[i]).toHaveAccessibleName(`${label} (opens in a new tab)`);
-      expect(links[i]).toHaveAttribute('href', href);
-      expect(links[i]).toHaveAttribute('target', '_blank');
-      expect(links[i]).toHaveAttribute('rel', 'noopener noreferrer');
-    });
+    expect(links).toHaveLength(1);
+    const [link] = links;
+    expect(link).toHaveAccessibleName('LinkedIn (opens in a new tab)');
+    expect(link).toHaveAttribute('href', SOCIAL_LINKS[0].href);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link).toHaveTextContent('');
+    const svg = link.querySelector('svg')!;
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).toHaveAttribute('focusable', 'false');
+    expect(svg.querySelector('path')).toHaveAttribute('fill', 'currentColor');
   });
 
   it('has no page links, menu toggle, or main navigation landmark', () => {

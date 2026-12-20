@@ -6,7 +6,7 @@ describe('personJsonLd', () => {
     expect(personJsonLd.jobTitle).toBe('Fractional Director of Technology');
   });
 
-  it('lists Outright and Cross Country as employers', () => {
-    expect(personJsonLd.worksFor.map((o) => o.name)).toEqual(['Outright', 'Cross Country Consulting']);
+  it('lists Outright as the only named employer', () => {
+    expect(personJsonLd.worksFor.map((o) => o.name)).toEqual(['Outright']);
   });
 });

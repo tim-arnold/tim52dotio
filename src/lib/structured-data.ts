@@ -24,6 +24,5 @@ export const personJsonLd = {
   ],
   worksFor: [
     { '@type': 'Organization', name: 'Outright', url: 'https://weareoutright.com' },
-    { '@type': 'Organization', name: 'Cross Country Consulting', url: 'https://www.crosscountry-consulting.com' },
   ],
 } as const;

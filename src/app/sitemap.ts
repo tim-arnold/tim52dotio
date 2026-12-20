@@ -2,7 +2,7 @@ import { MetadataRoute } from 'next';
 
 export const dynamic = 'force-static';
 
-const LAST_MODIFIED = new Date('2026-12-19');
+const LAST_MODIFIED = new Date('2026-12-20');
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [

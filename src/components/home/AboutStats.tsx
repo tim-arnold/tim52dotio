@@ -18,8 +18,8 @@ export default function AboutStats() {
           <p>
             I started as a developer, then led technology as Director and VP at Beaconfire and Allegiance Group +
             Pursuant, building websites, donor platforms, and advocacy tools for large nonprofits. Today I&apos;m
-            Fractional Director of Technology at Outright, consult with Cross Country Consulting, and serve as a board
-            member and CTO of Unruled Masses.
+            Fractional Director of Technology at Outright, consult for agencies and nonprofit organizations, and serve
+            as a board member and CTO of Unruled Masses.
           </p>
           <p>
             Good technology should make it easier for people to organize, act, and hold power accountable. I like being

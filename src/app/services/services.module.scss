@@ -3,12 +3,39 @@
 }
 
 .intro {
+  position: relative;
   padding: clamp(3rem, 8vw, 6rem) 0 clamp(2rem, 5vw, 4rem);
+
+  // At the drawing's staticBelow (1000) and up, at least tall enough (1 + 8 + 3 cells) that the first
+  // service row starts below the 8-row drawing at rest.
+  @media (min-width: 1000px) {
+    min-height: calc(var(--grid-cell) * 12);
+  }
+}
+
+// Placeholder for the abstract drawing, right-anchored in the header like /portfolio's.
+// Scoped under .intro so it outranks Draft.module.scss's `.draft { position: relative }`.
+.intro .headerDraft {
+  position: absolute;
+  top: var(--grid-cell);
+  right: calc(var(--grid-cell) * 2);
+
+  // Matches the drawing's staticBelow (1000): static, faint, below the intro.
+  @media (max-width: 999px) {
+    position: static;
+    opacity: 0.5;
+  }
 }
 
 .title {
   max-width: 14ch;
   font-size: clamp(2.5rem, 6vw, 4.5rem);
+
+  // From the drawing's staticBelow (1000) until the drawing clears it on its own, keep the title beside it.
+  // This title is longer than /portfolio's, so it steps down a little further than that page's 5vw.
+  @media (min-width: 1000px) and (max-width: 1199px) {
+    font-size: 4.6vw;
+  }
 }
 
 .lede {
@@ -16,4 +43,9 @@
   margin-top: 1.25rem;
   color: var(--fg-muted);
   font-size: 1.125rem;
+
+  // At the drawing's staticBelow (1000) and up, wrap before the drawing (18 cells wide, 2 from the edge).
+  @media (min-width: 1000px) {
+    max-width: min(40rem, calc(100vw - var(--grid-cell) * 21 - var(--gutter)));
+  }
 }

@@ -1,4 +1,11 @@
-import { PULSE_SPACING, generatePulses, pulseFrame, type Pulse } from '@/components/draft/pulses';
+import {
+  PULSE_SEED,
+  PULSE_SPACING,
+  SERVICES_PULSE_SEED,
+  generatePulses,
+  pulseFrame,
+  type Pulse,
+} from '@/components/draft/pulses';
 
 // Measured at 1440x900: 50 whole cells across, 32 down; the card grid spans x 160 to 1280, which is cells
 // 5 (floor) to 46 (ceil); the card grid's scroll range is 403 to 2749.
@@ -162,5 +169,45 @@ describe('grid pulses', () => {
     expect(pulseFrame(pulse, 1300).opacity).toBe(0);
     expect(pulseFrame(pulse, 5000).opacity).toBe(0);
     expect(pulseFrame(pulse, 1080)).toEqual(drafting);
+  });
+
+  describe('without crossings (/services, where rows have no card background)', () => {
+    const noCross = { crossings: false };
+
+    it('uses a different seed from /portfolio', () => {
+      expect(SERVICES_PULSE_SEED).not.toBe(PULSE_SEED);
+    });
+
+    it('keeps the default (crossing) behavior unchanged when the option is omitted or true', () => {
+      expect(generatePulses(52, layout, { crossings: true })).toEqual(generatePulses(52, layout));
+    });
+
+    it.each(SHARE_SEEDS)('seed %i: never goes inside the content columns and stays a cell in from them', (seed) => {
+      const pulses = generatePulses(seed, layout, noCross);
+      expect(pulses).toHaveLength(generatePulses(seed, layout).length);
+      for (const pulse of pulses) {
+        expect(pulse.points.length).toBeGreaterThanOrEqual(2);
+        for (const s of segments(pulse)) expect(s.length).toBeGreaterThan(0);
+        for (const [c, r] of pulse.points) {
+          expect(Number.isInteger(c) && Number.isInteger(r)).toBe(true);
+          expect(c < layout.content[0] || c > layout.content[1]).toBe(true);
+          expect(c <= layout.content[0] - 1 || c >= layout.content[1] + 1).toBe(true);
+          expect(c).toBeGreaterThanOrEqual(1);
+          expect(c).toBeLessThanOrEqual(layout.cols - 1);
+        }
+      }
+    });
+
+    it('uses both margins and still runs mostly up and down', () => {
+      const pulses = generatePulses(SERVICES_PULSE_SEED, layout, noCross);
+      const starts = pulses.map((p) => p.points[0][0]);
+      expect(starts.some((c) => c < layout.content[0])).toBe(true);
+      expect(starts.some((c) => c > layout.content[1])).toBe(true);
+      expect(pulses.some((p) => segments(p).some((s) => !s.vertical))).toBe(true);
+    });
+
+    it('makes no pulses rather than crossing when the margins are too narrow', () => {
+      expect(generatePulses(7, { ...layout, content: [1, 49] }, noCross)).toEqual([]);
+    });
   });
 });

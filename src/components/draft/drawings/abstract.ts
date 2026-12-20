@@ -1,8 +1,10 @@
 import { type Drawing, type GridPoint, type Route, rect } from '../geometry';
 
-// Abstract plan marks for the /portfolio header, 18 x 8 cells: a few rects and orthogonal polylines, generated from a
+// Abstract plan marks for the /portfolio and /services headers, 18 x 8 cells: a few rects and orthogonal polylines, generated from a
 // fixed seed so the server and client render the same drawing for every visitor. Change the seed to redraw.
 export const ABSTRACT_SEED = 52;
+/** The /services header drawing uses its own seed so its marks differ from /portfolio's. */
+export const SERVICES_ABSTRACT_SEED = 2001;
 // Most of it drafts on load; the portfolio header is short, so little scroll is left before the cards arrive.
 export const ABSTRACT_LOAD_STEP = 0.75;
 

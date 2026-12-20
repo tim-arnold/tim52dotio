@@ -145,6 +145,49 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     await expect(page.locator('html')).not.toHaveClass(/draft-pending/);
   });
 
+  test('/services stages a header drawing and shows grid pulses beside the rows at 1440', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/services');
+    // The header drawing and the contact drawing are staged.
+    await expect(page.locator('body > svg[data-draft]')).toHaveCount(2);
+    await expect(page.locator('body > svg[data-draft]').first()).toHaveCSS('position', 'fixed');
+    const pulses = page.locator('svg[data-grid-pulses]');
+    await expect(pulses).toHaveCount(1);
+    const result = await page.evaluate(async () => {
+      const rows = document.getElementById('service-rows')!;
+      const first = rows.firstElementChild!.getBoundingClientRect();
+      const top = rows.getBoundingClientRect().top + window.scrollY;
+      let seen = false;
+      let crossed = false;
+      for (let y = top - innerHeight / 2; y < top + rows.offsetHeight; y += 40) {
+        window.scrollTo({ top: y, behavior: 'instant' });
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        for (const g of document.querySelectorAll<SVGGElement>('svg[data-grid-pulses] g > g')) {
+          if (Number(getComputedStyle(g).opacity) === 0) continue;
+          seen = true;
+          const box = g.querySelector('path')!.getBoundingClientRect();
+          // Never inside the rows' columns.
+          if (box.right > first.left && box.left < first.right) crossed = true;
+        }
+      }
+      return { seen, crossed };
+    });
+    expect(result).toEqual({ seen: true, crossed: false });
+  });
+
+  test('/services has no grid pulses at 375 or under reduced motion', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/services');
+    await page.waitForTimeout(300);
+    await expect(page.locator('svg[data-grid-pulses]')).toHaveCount(0);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/services');
+    await page.waitForTimeout(300);
+    await expect(page.locator('svg[data-grid-pulses]')).toHaveCount(0);
+  });
+
   test('at 375 wide, drawings stay inline', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');

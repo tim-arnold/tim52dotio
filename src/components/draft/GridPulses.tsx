@@ -23,11 +23,19 @@ const sameLayout = (a: PulseLayout | null, b: PulseLayout | null) =>
     a.content?.[0] === b.content?.[0] &&
     a.content?.[1] === b.content?.[1]);
 
+interface GridPulsesProps {
+  /** The element whose scroll range the pulses run over: the card grid on /portfolio, the rows on /services. */
+  targetId: string;
+  seed?: number;
+  /** Whether pulses may run in behind the content. Pass false where the content has no background. */
+  crossings?: boolean;
+}
+
 /**
- * Occasional scroll-linked lines on the fixed grid while the element with `targetId` (the /portfolio card
- * grid) scrolls past. Renders nothing on the server, under reduced motion, and below 1000px.
+ * Scroll-linked lines on the fixed grid in the side margins while the element with `targetId` scrolls
+ * past. Renders nothing on the server, under reduced motion, and below 1000px.
  */
-export default function GridPulses({ targetId, seed = PULSE_SEED }: { targetId: string; seed?: number }) {
+export default function GridPulses({ targetId, seed = PULSE_SEED, crossings = true }: GridPulsesProps) {
   const [layout, setLayout] = useState<PulseLayout | null>(null);
   const groupRefs = useRef<(SVGGElement | null)[]>([]);
   const pathRefs = useRef<(SVGPathElement | null)[]>([]);
@@ -42,10 +50,11 @@ export default function GridPulses({ targetId, seed = PULSE_SEED }: { targetId: 
       if (target && !reduce.matches && wide.matches) {
         const vh = window.innerHeight;
         const top = docTop(target);
-        // The cards' own columns; pulses run up and down in the margins beside them.
+        // The content's own columns (its first child: the card grid, or the first service row); pulses run
+        // up and down in the margins beside them.
         const cards = (target.firstElementChild as HTMLElement | null) ?? target;
         const { left, right } = cards.getBoundingClientRect();
-        // While the cards fill the screen: from the grid's top reaching the viewport top (after the header
+        // While the content fills the screen: from its top reaching the viewport top (after the header
         // drawing has faded) until its bottom reaches mid-viewport.
         next = {
           cols: Math.floor(document.documentElement.clientWidth / GRID_CELL),
@@ -71,7 +80,10 @@ export default function GridPulses({ targetId, seed = PULSE_SEED }: { targetId: 
     };
   }, [targetId]);
 
-  const pulses = useMemo(() => (layout ? generatePulses(seed, layout) : []), [layout, seed]);
+  const pulses = useMemo(
+    () => (layout ? generatePulses(seed, layout, { crossings }) : []),
+    [layout, seed, crossings],
+  );
 
   useLayoutEffect(() => {
     if (pulses.length === 0) return;

@@ -1,12 +1,13 @@
 import { type Drawing, type GridPoint, type Route, rect } from '../geometry';
 
-// Abstract plan marks for the /portfolio header: a few rects and orthogonal polylines, generated from a
+// Abstract plan marks for the /portfolio header, 18 x 8 cells: a few rects and orthogonal polylines, generated from a
 // fixed seed so the server and client render the same drawing for every visitor. Change the seed to redraw.
 export const ABSTRACT_SEED = 52;
-export const ABSTRACT_LOAD_STEP = 0.4;
+// Most of it drafts on load; the portfolio header is short, so little scroll is left before the cards arrive.
+export const ABSTRACT_LOAD_STEP = 0.75;
 
 const COLS = 18;
-const ROWS = 12;
+const ROWS = 8;
 
 /** mulberry32: a tiny seeded PRNG returning floats in [0, 1). */
 export function mulberry32(seed: number): () => number {
@@ -50,16 +51,16 @@ export function abstractDrawing(seed = ABSTRACT_SEED): Drawing {
     return points.length >= 2 ? points : [points[0], [points[0][0] === 0 ? 1 : points[0][0] - 1, points[0][1]]];
   };
 
-  // A large frame drafts on load; the rest alternate polylines and smaller rects.
+  // A large frame first; the rest alternate polylines and smaller rects.
   const shapes: GridPoint[][] = [randomRect(8, 12)];
   const count = int(6, 8);
   while (shapes.length < count) shapes.push(shapes.length % 2 ? polyline() : randomRect(2, 5));
 
-  const span = (1 - ABSTRACT_LOAD_STEP) / (shapes.length - 1);
+  // Stagger evenly across the timeline, each overlapping the next by half a step; the last ends at 1.
+  const step = 1 / shapes.length;
   const routes: Route[] = shapes.map((points, i) => {
-    if (i === 0) return { points, window: [0, ABSTRACT_LOAD_STEP] };
-    const start = ABSTRACT_LOAD_STEP + (i - 1) * span;
-    return { points, window: [start, i === shapes.length - 1 ? 1 : Math.min(1, start + span * 1.5)] };
+    const start = i * step;
+    return { points, window: [start, i === shapes.length - 1 ? 1 : Math.min(1, start + step * 1.5)] };
   });
 
   return { cols: COLS, rows: ROWS, routes };

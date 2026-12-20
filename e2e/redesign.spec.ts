@@ -81,6 +81,41 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     await expect(page.locator('svg[data-draft]')).toHaveCount(2);
   });
 
+  test('/portfolio shows scroll-linked grid pulses behind the cards at 1440', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/portfolio');
+    const pulses = page.locator('svg[data-grid-pulses]');
+    await expect(pulses).toHaveCount(1);
+    await expect(pulses).toHaveCSS('position', 'fixed');
+    const seen = await page.evaluate(async () => {
+      const grid = document.getElementById('projects')!;
+      const top = grid.getBoundingClientRect().top + window.scrollY;
+      for (let y = top - innerHeight / 2; y < top + grid.offsetHeight; y += 40) {
+        window.scrollTo({ top: y, behavior: 'instant' });
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const shown = Array.from(document.querySelectorAll<SVGGElement>('svg[data-grid-pulses] g > g')).some(
+          (g) => Number(getComputedStyle(g).opacity) > 0 && Number(g.querySelector('path')!.style.strokeDashoffset) < Number(g.querySelector('path')!.style.strokeDasharray),
+        );
+        if (shown) return true;
+      }
+      return false;
+    });
+    expect(seen).toBe(true);
+  });
+
+  test('/portfolio has no grid pulses at 375 or under reduced motion', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/portfolio');
+    await page.waitForTimeout(300);
+    await expect(page.locator('svg[data-grid-pulses]')).toHaveCount(0);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/portfolio');
+    await page.waitForTimeout(300);
+    await expect(page.locator('svg[data-grid-pulses]')).toHaveCount(0);
+  });
+
   test('at 375 wide, drawings stay inline', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');

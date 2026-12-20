@@ -1,5 +1,6 @@
 import Draft from '@/components/draft/Draft';
 import { ABSTRACT_LOAD_STEP, abstractDrawing } from '@/components/draft/drawings';
+import GridPulses from '@/components/draft/GridPulses';
 import ProjectCard from '@/components/ProjectCard';
 import { getProjects } from '@/lib/sanity.queries';
 import styles from './portfolio.module.scss';
@@ -24,12 +25,13 @@ export default async function PortfolioPage() {
       </header>
 
       {projects.length > 0 && (
-        <section className="container" aria-label="Projects">
+        <section id="projects" className="container" aria-label="Projects">
           <div className={styles.grid}>
             {projects.map((project) => (
               <ProjectCard key={project._id} project={project} />
             ))}
           </div>
+          <GridPulses targetId="projects" />
         </section>
       )}
     </main>

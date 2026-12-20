@@ -76,7 +76,7 @@ describe('abstract drawing generator', () => {
   it.each([ABSTRACT_SEED, 1, 7, 99, 12345])('seed %i: a handful of integer, grid-aligned routes in bounds', (seed) => {
     const drawing = abstractDrawing(seed);
     expect(drawing.cols).toBe(18);
-    expect(drawing.rows).toBe(12);
+    expect(drawing.rows).toBe(8);
     expect(drawing.routes.length).toBeGreaterThanOrEqual(6);
     expect(drawing.routes.length).toBeLessThanOrEqual(9);
     for (const { points } of drawing.routes) {
@@ -98,16 +98,17 @@ describe('abstract drawing generator', () => {
     }
   });
 
-  it.each([ABSTRACT_SEED, 1, 7, 99, 12345])('seed %i: drafts its first route on load and staggers the rest to 1', (seed) => {
+  it.each([ABSTRACT_SEED, 1, 7, 99, 12345])('seed %i: staggers routes from 0 to 1, most of them inside the load step', (seed) => {
     const { routes } = abstractDrawing(seed);
-    expect(routes[0].window).toEqual([0, ABSTRACT_LOAD_STEP]);
+    expect(routes[0].window[0]).toBe(0);
     for (let i = 1; i < routes.length; i++) {
       const [start, end] = routes[i].window;
-      expect(start).toBeGreaterThanOrEqual(ABSTRACT_LOAD_STEP);
       expect(end).toBeGreaterThan(start);
       expect(end).toBeLessThanOrEqual(1);
       expect(start).toBeGreaterThan(routes[i - 1].window[0]);
     }
     expect(routes[routes.length - 1].window[1]).toBe(1);
+    // Mostly drafts on load: the load step covers most of the routes' starts.
+    expect(routes.filter((r) => r.window[0] < ABSTRACT_LOAD_STEP).length).toBeGreaterThan(routes.length / 2);
   });
 });

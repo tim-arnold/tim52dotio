@@ -6,10 +6,10 @@
   position: relative;
   padding: clamp(3rem, 8vw, 6rem) 0 clamp(2rem, 5vw, 4rem);
 
-  // At the drawing's staticBelow (1000) and up, leave room for the 12-row drawing plus some scroll for it
-  // to finish drafting and hold before the card grid reaches it and it fades.
+  // At the drawing's staticBelow (1000) and up, just tall enough (1 + 8 + 3 cells) that the card grid
+  // starts below the 8-row drawing at rest.
   @media (min-width: 1000px) {
-    min-height: calc(var(--grid-cell) * 22);
+    min-height: calc(var(--grid-cell) * 12);
   }
 }
 
@@ -17,7 +17,7 @@
 // Scoped under .header so it outranks Draft.module.scss's `.draft { position: relative }`.
 .header .headerDraft {
   position: absolute;
-  top: calc(var(--grid-cell) * 2);
+  top: var(--grid-cell);
   right: calc(var(--grid-cell) * 2);
 
   // Matches the drawing's staticBelow (1000): static, faint, below the intro.

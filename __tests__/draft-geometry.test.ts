@@ -122,6 +122,17 @@ describe('fixed stage math', () => {
     expect(stageFrame({ ...hero, ownTop: -700, nextTop: 248 }).opacity).toBe(0);
   });
 
+  it('hero: finishes drafting the moment its fade begins when the next block starts inside the stage', () => {
+    // A short header: the next block reaches the stage bottom (644) when ownTop = 644 - 600 = 44, before the
+    // usual drafting window (from ownTop 0) even starts.
+    const header = { ...stage, heroHeight: 340 };
+    const at = (ownTop: number) => stageFrame({ ...header, ownTop, nextTop: ownTop + 600 });
+    expect(at(72)).toEqual({ scroll: 0, opacity: 1, fading: false });
+    expect(at(45).scroll).toBe(0);
+    expect(at(44)).toEqual({ scroll: 1, opacity: 1, fading: false });
+    expect(at(43).fading).toBe(true);
+  });
+
   it('hero: drafts by half gone when the next block is far away', () => {
     const hero = { ...stage, heroHeight: 820 };
     expect(stageFrame({ ...hero, ownTop: -205, nextTop: 2000 }).scroll).toBeCloseTo(0.5);

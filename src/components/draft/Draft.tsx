@@ -14,6 +14,7 @@ import {
   timeline,
   toPixels,
 } from './geometry';
+import { docTop } from './dom';
 import styles from '@/styles/components/Draft.module.scss';
 
 interface DraftProps {
@@ -38,13 +39,6 @@ const narrowQuery = (staticBelow: number) => `(max-width: ${staticBelow - 1}px)`
 
 const canStage = (staticBelow: number) =>
   !window.matchMedia(REDUCE).matches && !window.matchMedia(narrowQuery(staticBelow)).matches;
-
-/** Document-relative top, ignoring transforms (ScrollReveal translates sections while they reveal). */
-function docTop(el: HTMLElement): number {
-  let y = 0;
-  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
-  return y;
-}
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT']);
 

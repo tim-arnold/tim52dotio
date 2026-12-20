@@ -174,8 +174,11 @@ export function stageFrame({
   const fadeStart = nextTop === null ? -Infinity : bottom + fadeLead - (nextTop - ownTop);
 
   if (heroHeight !== undefined) {
-    const end = draftEnd(0, -heroHeight / 2, fadeStart, HERO_HOLD);
-    return { scroll: bandProgress(ownTop, 0, end), opacity: fadeOut, fading: fadeOut < 1 };
+    // Normally drafting starts as the block's top reaches the viewport top (ownTop 0). If the next block is
+    // already crossing the stage before then (a short header), finish the moment the fade begins.
+    const start = Math.max(0, fadeStart);
+    const end = draftEnd(start, -heroHeight / 2, fadeStart, HERO_HOLD);
+    return { scroll: bandProgress(ownTop, start, end), opacity: fadeOut, fading: fadeOut < 1 };
   }
 
   const fadeIn = bandProgress(ownTop, bottom, top);

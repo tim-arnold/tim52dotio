@@ -62,10 +62,30 @@ export interface RetractFrame {
 }
 
 /**
- * A route drafted to timeline `t`, then retracted by `retract` over `window`. Retracting from the end
- * shrinks it back toward its start with the marker leading back; from the start erases it toward its end,
- * with the marker at the erasing front.
+ * A route drafted to `draw` (0..1 of its length), then retracted by `retract` (0..1). Retracting from the
+ * end shrinks it back toward its start with the marker leading back; from the start erases it toward its
+ * end, with the marker at the erasing front.
  */
+export function partialFrame(route: Route, draw: number, retract: number, from: 'start' | 'end'): RetractFrame {
+  const px = toPixels(route.points);
+  const length = pathLength(px);
+  let end = Math.min(1, Math.max(0, draw)) * length;
+  let start = 0;
+  const p = Math.min(1, Math.max(0, retract));
+  if (from === 'end') end *= 1 - p;
+  else start = Math.min(end, p * length);
+  const drawn = Math.max(0, end - start);
+  return {
+    length,
+    drawn,
+    dashArray: start > 0 ? `0 ${start} ${drawn} ${length}` : `${length}`,
+    dashOffset: start > 0 ? 0 : length - end,
+    marker: pointAt(px, from === 'start' && start > 0 ? start : end),
+    visible: drawn > 0,
+  };
+}
+
+/** A route drafted to timeline `t` (through its own window), then retracted by `retract` over `window`. */
 export function retractFrame(
   route: Route,
   t: number,
@@ -73,21 +93,5 @@ export function retractFrame(
   window: readonly [number, number] | null,
   from: 'start' | 'end',
 ): RetractFrame {
-  const px = toPixels(route.points);
-  const length = pathLength(px);
-  let end = windowProgress(route.window, t) * length;
-  let start = 0;
-  const p = window ? windowProgress(window, retract) : 0;
-  if (from === 'end') end *= 1 - p;
-  else start = Math.min(end, p * length);
-  const drawn = Math.max(0, end - start);
-  const visible = drawn > 0;
-  return {
-    length,
-    drawn,
-    dashArray: start > 0 ? `0 ${start} ${drawn} ${length}` : `${length}`,
-    dashOffset: start > 0 ? 0 : length - end,
-    marker: pointAt(px, from === 'start' && start > 0 ? start : end),
-    visible,
-  };
+  return partialFrame(route, windowProgress(route.window, t), window ? windowProgress(window, retract) : 0, from);
 }

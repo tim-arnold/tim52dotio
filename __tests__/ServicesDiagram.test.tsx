@@ -15,7 +15,7 @@ function setMedia({ reduce = false, wide = true } = {}) {
   }));
 }
 
-// A 1440x900-like page: the header placeholder at x 949, seven rows ending at x 1280.
+// A 1440x900-like page: the header placeholder at x 949, seven rows whose text ends at x 1256.
 function mount() {
   const utils = render(
     <>
@@ -37,11 +37,11 @@ const layer = () => document.querySelector('svg[data-services-diagram]');
 
 describe('ServicesDiagram', () => {
   beforeEach(() => {
-    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1425 });
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1440 });
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
     jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const left = this.hasAttribute('data-draft-root') ? 949 : 160;
-      return { left, right: this.tagName === 'ARTICLE' ? 1280 : left + 100, top: 0, bottom: 0 } as DOMRect;
+      return { left, right: this.tagName === 'ARTICLE' ? 1256 : left + 100, top: 0, bottom: 0 } as DOMRect;
     });
   });
   afterEach(() => jest.restoreAllMocks());

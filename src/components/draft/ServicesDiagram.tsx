@@ -2,16 +2,17 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { chainOpacity, type ChainPlan, chainTarget, planChain } from './chain';
+import { chainOpacity, type ChainPlan, chainState, planChain, rowWindows } from './chain';
 import { docTop } from './dom';
 import { SERVICES_INTRO_ANCHOR, SERVICES_INTRO_LOAD_STEP, servicesIntroDrawing } from './drawings/servicesIntro';
-import { approach, GRID_CELL, pathData, routeFrame, snap, stageTop, timeline, toPixels } from './geometry';
+import { approach, GRID_CELL, pathData, snap, stageTop, timeline, toPixels, windowProgress } from './geometry';
 import {
   INTRO_RETRACT_FROM,
   introProgress,
   introRetract,
   introRetractWindows,
   type IntroTiming,
+  partialFrame,
   retractFrame,
   shouldClearBox2,
 } from './introRetract';
@@ -22,9 +23,6 @@ const LOAD_SECONDS = 1.4;
 const REDUCE = '(prefers-reduced-motion: reduce)';
 // Matches the header Draft's staticBelow (1000): below it the header drawing stays static and faint.
 const WIDE = '(min-width: 1000px)';
-// Each row's chain box drafts as the row's top moves from 60% to 30% of the way down the viewport.
-const ROW_START = 0.6;
-const ROW_END = 0.3;
 const HEADER_HEIGHT = servicesIntroDrawing.rows * GRID_CELL;
 
 interface DiagramState {
@@ -34,8 +32,10 @@ interface DiagramState {
   timing: IntroTiming;
   clearBox2: boolean;
   chain: ChainPlan | null;
-  /** Page scroll windows, one per chain box. */
+  /** Page scroll draft windows, one per chain box. */
   windows: [number, number][];
+  /** Largest page scroll, for smoothing a normalized scroll position. */
+  maxScroll: number;
   /** Document top of the contact section's content, and the band (viewport px) it clears. */
   contactTop: number | null;
   band: [number, number];
@@ -102,10 +102,14 @@ export default function ServicesDiagram({ introId, rowsId }: { introId: string; 
         const top = stageTop(vh, HEADER_HEIGHT, headerBottom, docTop(root) - docTop(intro));
         const left = snap(root.getBoundingClientRect().left, GRID_CELL, 'ceil');
         const box2Left = left + SERVICES_INTRO_ANCHOR.left * GRID_CELL;
+        // The rightmost line of row text (any bullet, title, or tagline), not the container edge. Falls back
+        // to the rows' edge where text can't be measured.
+        const rowTextRight = textRight(rows) || first.getBoundingClientRect().right;
         const chain = planChain({
           cols: Math.floor(document.documentElement.clientWidth / GRID_CELL),
           rows: Math.floor(vh / GRID_CELL),
-          contentRight: Math.ceil(first.getBoundingClientRect().right / GRID_CELL),
+          // Snapped up to a cell, plus a cell of clearance.
+          minCol: Math.ceil(rowTextRight / GRID_CELL) + 1,
           anchor: {
             row: top / GRID_CELL + SERVICES_INTRO_ANCHOR.row,
             left: left / GRID_CELL + SERVICES_INTRO_ANCHOR.left,
@@ -114,15 +118,16 @@ export default function ServicesDiagram({ introId, rowsId }: { introId: string; 
           count: rows.children.length,
         });
         const windows = chain
-          ? (Array.from(rows.children) as HTMLElement[])
-              .slice(0, chain.count)
-              .map((el): [number, number] => [docTop(el) - vh * ROW_START, docTop(el) - vh * ROW_END])
+          ? rowWindows(
+              (Array.from(rows.children) as HTMLElement[]).slice(0, chain.count).map((el) => docTop(el)),
+              vh,
+            )
           : [];
         // Contact is the next content block after the last service row (the root layout renders it after
         // <main>), and its drawing is what the diagram makes way for.
         const contact = document.getElementById('contact');
         const contactTop = contact ? docTop(contact) + (parseFloat(getComputedStyle(contact).paddingTop) || 0) : null;
-        const clearBox2 = shouldClearBox2(box2Left, textRight(rows));
+        const clearBox2 = shouldClearBox2(box2Left, rowTextRight);
         // What is still on screen when contact arrives: box 2 (if it stays) and the chain.
         const bandTop = clearBox2 && chain ? chain.top * GRID_CELL : top;
         const bandBottom = Math.max(top + HEADER_HEIGHT, chain ? chain.bottom * GRID_CELL : 0);
@@ -133,6 +138,7 @@ export default function ServicesDiagram({ introId, rowsId }: { introId: string; 
           clearBox2,
           chain,
           windows,
+          maxScroll: Math.max(1, document.documentElement.scrollHeight - vh),
           contactTop,
           band: [bandTop, bandBottom],
         };
@@ -173,74 +179,72 @@ export default function ServicesDiagram({ introId, rowsId }: { introId: string; 
   useLayoutEffect(() => {
     const svg = svgRef.current;
     if (!diagram || !svg) return;
-    const { timing, clearBox2, chain, windows, contactTop, band } = diagram;
+    const { timing, clearBox2, chain, windows, maxScroll, contactTop, band } = diagram;
     const retractWindows = introRetractWindows(clearBox2);
     const headerCount = servicesIntroDrawing.routes.length;
-    const target = { header: 0, retract: 0, chain: 0 };
-    const shown = { load: 0, header: 0, retract: 0, chain: 0 };
+    // Smoothing eases a normalized scroll position; drafting, un-drafting, and the chain all follow it.
+    const target = { u: 0 };
+    const shown = { load: 0, u: 0 };
+
+    const paint = (i: number, frame: { dashArray: string; dashOffset: number; marker: readonly [number, number]; visible: boolean }) => {
+      const path = pathRefs.current[i];
+      const marker = markerRefs.current[i];
+      if (path) {
+        path.style.strokeDasharray = frame.dashArray;
+        path.style.strokeDashoffset = `${frame.dashOffset}`;
+        // A fully retracted route leaves a zero-length dash, which square line caps would draw as a dot.
+        path.style.opacity = frame.visible ? '' : '0';
+      }
+      if (marker) {
+        marker.setAttribute('transform', markerTransform(frame.marker));
+        marker.style.opacity = frame.visible ? '1' : '0';
+      }
+    };
 
     const draw = () => {
-      const t = timeline(shown.load, shown.header, SERVICES_INTRO_LOAD_STEP);
+      const y = shown.u * maxScroll;
+      const t = timeline(shown.load, introProgress(y, timing), SERVICES_INTRO_LOAD_STEP);
+      const retract = introRetract(y, timing);
+      const state = chain ? chainState(y, windows, chain.count) : null;
       servicesIntroDrawing.routes.forEach((route, i) => {
-        const frame = retractFrame(route, t, shown.retract, retractWindows[i], INTRO_RETRACT_FROM[i]);
-        const path = pathRefs.current[i];
-        const marker = markerRefs.current[i];
-        if (path) {
-          path.style.strokeDasharray = frame.dashArray;
-          path.style.strokeDashoffset = `${frame.dashOffset}`;
-          // A fully retracted route leaves a zero-length dash, which square line caps would draw as a dot.
-          path.style.opacity = frame.visible ? '' : '0';
-        }
-        if (marker) {
-          marker.setAttribute('transform', markerTransform(frame.marker));
-          marker.style.opacity = frame.visible ? '1' : '0';
-        }
+        // Box 2 stays as the chain's root unless it would sit over row text; then it un-draws in the chain
+        // sequence instead of with box 1.
+        const frame =
+          i === 2 && !clearBox2
+            ? partialFrame(route, windowProgress(route.window, t), state?.root ?? 0, 'end')
+            : retractFrame(route, t, retract, retractWindows[i], INTRO_RETRACT_FROM[i]);
+        paint(i, frame);
       });
       chain?.routes.forEach((route, j) => {
-        const i = headerCount + j;
-        const frame = routeFrame(route, shown.chain, GRID_CELL);
-        const path = pathRefs.current[i];
-        const marker = markerRefs.current[i];
-        if (path) {
-          path.style.strokeDasharray = `${frame.length}`;
-          path.style.strokeDashoffset = `${frame.dashOffset}`;
-          path.style.opacity = frame.visible ? '' : '0';
-        }
-        if (marker) {
-          marker.setAttribute('transform', markerTransform(frame.marker));
-          marker.style.opacity = frame.visible ? '1' : '0';
-        }
+        const r = state!.routes[j];
+        // Boxes retract from their end; links from their start, toward the next box.
+        paint(headerCount + j, partialFrame(route, r.draw, r.retract, j % 2 === 0 ? 'start' : 'end'));
       });
     };
 
-    const keys = ['header', 'retract', 'chain'] as const;
-    const settled = () => keys.every((k) => shown[k] === target[k]);
     let smoothRaf = 0;
     let lastStamp = 0;
     const smooth = (stamp: number) => {
       const now = Number.isFinite(stamp) ? stamp : performance.now();
-      const dt = Math.max(0, now - lastStamp) / 1000;
+      shown.u = approach(shown.u, target.u, Math.max(0, now - lastStamp) / 1000);
       lastStamp = now;
-      for (const k of keys) shown[k] = approach(shown[k], target[k], dt);
       draw();
-      smoothRaf = settled() ? 0 : requestAnimationFrame(smooth);
+      smoothRaf = shown.u === target.u ? 0 : requestAnimationFrame(smooth);
     };
 
     let snapNext = true;
     const update = () => {
       const y = window.scrollY;
-      target.header = introProgress(y, timing);
-      target.retract = introRetract(y, timing);
-      target.chain = chainTarget(y, windows);
+      target.u = y / maxScroll;
       const opacity = contactTop === null ? 1 : chainOpacity(contactTop - y, band[0], band[1]);
       svg.style.opacity = `${opacity}`;
       if (snapNext || opacity < 1) {
         snapNext = false;
-        for (const k of keys) shown[k] = target[k];
+        shown.u = target.u;
         cancelAnimationFrame(smoothRaf);
         smoothRaf = 0;
         draw();
-      } else if (!settled() && !smoothRaf) {
+      } else if (shown.u !== target.u && !smoothRaf) {
         lastStamp = performance.now();
         smoothRaf = requestAnimationFrame(smooth);
       }

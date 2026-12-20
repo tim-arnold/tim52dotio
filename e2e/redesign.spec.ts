@@ -145,7 +145,7 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     await expect(page.locator('html')).not.toHaveClass(/draft-pending/);
   });
 
-  test('/services stages its header boxes, un-draws box 1 as the rows arrive, and grows a margin chain at 1440', async ({ page }) => {
+  test('/services stages its header boxes, un-draws box 1 as the rows arrive, and runs a rolling margin chain at 1440', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/services');
     const diagram = page.locator('svg[data-services-diagram]');
@@ -178,7 +178,6 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
       }
       return JSON.parse(previous) as { header: number[]; chain: number[] };
     };
-    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
     const rowsTop = await page.evaluate(
       () => document.getElementById('service-rows')!.getBoundingClientRect().top + window.scrollY,
     );
@@ -189,11 +188,17 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     // Once the first row's text has reached the drawing: box 1 and the connector have un-drawn.
     const after = await settle(rowsTop - 200);
     expect(after.header.slice(0, 2)).toEqual([0, 0]);
-    // The chain grows through the rows.
+    // The chain moves down the margin: boxes draft as their rows arrive and un-draw behind the scroll, with
+    // at most 3 boxes on screen at once.
+    const boxesShown = (state: { chain: number[] }) =>
+      state.chain.map((v, i) => (i % 2 === 1 && v > 0 ? (i - 1) / 2 : -1)).filter((i) => i >= 0);
     const middle = await settle(rowsTop + 300);
     const late = await settle(rowsTop + 900);
-    expect(sum(middle.chain)).toBeGreaterThan(sum(after.chain));
-    expect(sum(late.chain)).toBeGreaterThan(sum(middle.chain));
+    expect(Math.max(-1, ...boxesShown(middle))).toBeGreaterThan(Math.max(-1, ...boxesShown(after)));
+    expect(boxesShown(middle).length).toBeLessThanOrEqual(3);
+    expect(boxesShown(late).length).toBeLessThanOrEqual(3);
+    expect(Math.max(...boxesShown(late))).toBeGreaterThan(Math.max(...boxesShown(middle)));
+    expect(boxesShown(late)).not.toContain(0);
     // Scrolling back up redraws box 1.
     expect((await settle(150)).header.slice(0, 2)).toEqual([1, 1]);
     // Nothing visible sits over the rows' text.

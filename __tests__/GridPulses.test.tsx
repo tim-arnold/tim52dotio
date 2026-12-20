@@ -81,7 +81,7 @@ describe('GridPulses', () => {
       const counts = [];
       for (let y = 0; y <= 1700; y += 10) counts.push(scrollTo(y));
       expect(Math.max(...counts)).toBeGreaterThanOrEqual(1);
-      expect(Math.max(...counts)).toBeLessThanOrEqual(2);
+      expect(Math.max(...counts)).toBeLessThanOrEqual(4);
       expect(scrollTo(5000)).toBe(0);
       // Scrolling back brings the same pulse state back.
       const index = counts.findIndex((c) => c > 0);

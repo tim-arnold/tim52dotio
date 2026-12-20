@@ -42,7 +42,7 @@ export default function GridPulses({ targetId, seed = PULSE_SEED }: { targetId: 
       if (target && !reduce.matches && wide.matches) {
         const vh = window.innerHeight;
         const top = docTop(target);
-        // The cards' own columns, so pulses can turn in the margins beside them.
+        // The cards' own columns; pulses run up and down in the margins beside them.
         const cards = (target.firstElementChild as HTMLElement | null) ?? target;
         const { left, right } = cards.getBoundingClientRect();
         // While the cards fill the screen: from the grid's top reaching the viewport top (after the header

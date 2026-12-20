@@ -60,7 +60,7 @@
   }
 }
 
-// Grid pulses (GridPulses.tsx): a fixed layer behind page content, fainter and thinner than drawings.
+// Grid pulses (GridPulses.tsx): a fixed layer behind page content, a little fainter than drawings.
 .pulses {
   position: fixed;
   inset: 0;
@@ -74,14 +74,14 @@
 .pulseStroke {
   fill: none;
   stroke: var(--accent);
-  stroke-opacity: 0.28;
-  stroke-width: 1;
+  stroke-opacity: 0.45;
+  stroke-width: 1.25;
   stroke-linecap: square;
 }
 
+// Same style as the drawings' markers, a little smaller.
 .pulseMarker {
   fill: var(--bg);
   stroke: var(--accent);
-  stroke-opacity: 0.5;
-  stroke-width: 1;
+  stroke-width: 1.5;
 }

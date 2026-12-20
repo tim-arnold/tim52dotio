@@ -1,6 +1,16 @@
-import { PULSE_SPACING, generatePulses, pulseFrame } from '@/components/draft/pulses';
+import { PULSE_SPACING, generatePulses, pulseFrame, type Pulse } from '@/components/draft/pulses';
 
-const layout = { cols: 51, rows: 32, rangeStart: 300, rangeEnd: 3900, content: [6, 45] as const };
+// Measured at 1440x900: 50 whole cells across, 32 down; the card grid spans x 160 to 1280, which is cells
+// 5 (floor) to 46 (ceil); the card grid's scroll range is 403 to 2749.
+const layout = { cols: 50, rows: 32, rangeStart: 403, rangeEnd: 2749, content: [5, 46] as const };
+const SEEDS = [1, 7, 52, 999];
+
+const segments = ({ points }: Pulse) =>
+  points.slice(1).map((b, i) => {
+    const a = points[i];
+    return { vertical: a[0] === b[0], length: Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]), col: a[0] };
+  });
+const inMargin = (col: number) => col <= layout.content[0] || col >= layout.content[1];
 
 describe('grid pulses', () => {
   it('is deterministic for a seed and layout, and changes with the seed', () => {
@@ -8,26 +18,24 @@ describe('grid pulses', () => {
     expect(generatePulses(8, layout)).not.toEqual(generatePulses(7, layout));
   });
 
-  it('makes about one pulse per spacing of scroll range', () => {
-    expect(PULSE_SPACING).toBeGreaterThanOrEqual(300);
-    expect(PULSE_SPACING).toBeLessThanOrEqual(400);
-    expect(generatePulses(7, layout)).toHaveLength(Math.round(3600 / PULSE_SPACING));
-    expect(generatePulses(7, { ...layout, rangeEnd: 400 })).toHaveLength(1);
-    expect(generatePulses(7, { ...layout, rangeEnd: 300 })).toHaveLength(0);
+  it('makes about one pulse per 150 to 200px of scroll range', () => {
+    expect(PULSE_SPACING).toBeGreaterThanOrEqual(150);
+    expect(PULSE_SPACING).toBeLessThanOrEqual(200);
+    expect(generatePulses(7, layout)).toHaveLength(Math.round(2346 / PULSE_SPACING));
+    expect(generatePulses(7, { ...layout, rangeEnd: 503 })).toHaveLength(1);
+    expect(generatePulses(7, { ...layout, rangeEnd: 403 })).toHaveLength(0);
   });
 
-  it.each([1, 7, 52, 999])('seed %i: single orthogonal polylines of 2 to 3 segments, across first, inside the viewport', (seed) => {
-    for (const { points } of generatePulses(seed, layout)) {
+  it.each(SEEDS)('seed %i: orthogonal polylines that start up or down, on integer cells inside the viewport', (seed) => {
+    for (const pulse of generatePulses(seed, layout)) {
+      const { points } = pulse;
       expect(points.length).toBeGreaterThanOrEqual(3);
-      expect(points.length).toBeLessThanOrEqual(4);
-      expect(points[0][1]).toBe(points[1][1]); // first segment runs across
+      expect(points[0][0]).toBe(points[1][0]); // starts with a vertical run
+      for (const s of segments(pulse)) expect(s.length).toBeGreaterThan(0);
       for (let i = 1; i < points.length; i++) {
         const [ac, ar] = points[i - 1];
         const [bc, br] = points[i];
         expect(ac === bc || ar === br).toBe(true);
-        expect(ac !== bc || ar !== br).toBe(true);
-        // Alternates across / up-down.
-        expect(ar === br).toBe(i % 2 === 1);
       }
       for (const [c, r] of points) {
         expect(Number.isInteger(c) && Number.isInteger(r)).toBe(true);
@@ -36,36 +44,53 @@ describe('grid pulses', () => {
         expect(r).toBeGreaterThanOrEqual(0);
         expect(r).toBeLessThanOrEqual(layout.rows);
       }
+      expect(inMargin(points[0][0])).toBe(true);
     }
   });
 
-  it.each([1, 7, 52, 999])('seed %i: starts in a side margin and runs into the margin first', (seed) => {
-    for (const { points } of generatePulses(seed, layout)) {
-      const [c0] = points[0];
-      const [c1] = points[1];
-      const left = c0 <= layout.content[0];
-      expect(left || c0 >= layout.content[1]).toBe(true);
-      // The across-then-up/down turn stays in that margin, where it shows between the cards.
-      expect(left ? c1 <= layout.content[0] : c1 >= layout.content[1]).toBe(true);
-    }
+  it.each(SEEDS)('seed %i: at least 70%% of the length runs up or down inside the side margins', (seed) => {
+    const all = generatePulses(seed, layout).flatMap(segments);
+    const total = all.reduce((sum, s) => sum + s.length, 0);
+    const vertical = all.filter((s) => s.vertical && inMargin(s.col)).reduce((sum, s) => sum + s.length, 0);
+    expect(vertical / total).toBeGreaterThanOrEqual(0.7);
   });
 
-  it('falls back to anywhere on the grid when the margins are too narrow', () => {
-    const narrow = { ...layout, content: [1, 50] as const };
-    expect(generatePulses(7, narrow).length).toBeGreaterThan(0);
+  it('uses both side margins', () => {
+    const starts = generatePulses(7, layout).map((p) => p.points[0][0]);
+    expect(starts.some((c) => c <= layout.content[0])).toBe(true);
+    expect(starts.some((c) => c >= layout.content[1])).toBe(true);
   });
 
-  it('gives each pulse a window inside the range, and never shows more than two at once', () => {
+  it('crosses behind the cards only occasionally and briefly', () => {
+    const crossings = SEEDS.flatMap((seed) =>
+      generatePulses(seed, layout).flatMap((p) => segments(p).filter((s) => !s.vertical && s.length > 0)),
+    ).filter((s) => s.length > layout.content[0] + 1);
+    for (const s of crossings) expect(s.length).toBeLessThanOrEqual(layout.content[0] + 5);
+  });
+
+  it('still works with very narrow margins', () => {
+    const narrow = { ...layout, content: [1, 49] as const };
+    const pulses = generatePulses(7, narrow);
+    expect(pulses.length).toBeGreaterThan(0);
+    for (const { points } of pulses) for (const [c] of points) expect(c >= 0 && c <= narrow.cols).toBe(true);
+  });
+
+  it('gives windows inside the range, staggered, with 3 to 4 visible at once through the middle', () => {
     const pulses = generatePulses(7, layout);
+    const starts = pulses.map((p) => p.window[0]);
     for (const { window: [start, end] } of pulses) {
       expect(start).toBeGreaterThanOrEqual(layout.rangeStart);
       expect(end).toBeLessThanOrEqual(layout.rangeEnd);
       expect(end).toBeGreaterThan(start);
     }
-    for (let y = 0; y <= 4200; y += 5) {
-      const visible = pulses.filter((p) => pulseFrame(p, y).opacity > 0);
-      expect(visible.length).toBeLessThanOrEqual(2);
+    for (let i = 1; i < starts.length; i++) expect(starts[i]).toBeGreaterThan(starts[i - 1]);
+    let max = 0;
+    for (let y = 0; y <= 3000; y += 5) {
+      const visible = pulses.filter((p) => pulseFrame(p, y).opacity > 0).length;
+      expect(visible).toBeLessThanOrEqual(4);
+      max = Math.max(max, visible);
     }
+    expect(max).toBeGreaterThanOrEqual(3);
   });
 
   it('drafts with the marker leading, then fades out, and is gone after its window; scrolling back rewinds', () => {
@@ -83,7 +108,6 @@ describe('grid pulses', () => {
     expect(fading.opacity).toBeLessThan(1);
     expect(pulseFrame(pulse, 1300).opacity).toBe(0);
     expect(pulseFrame(pulse, 5000).opacity).toBe(0);
-    // Pure function of scroll: going back gives the same frame.
     expect(pulseFrame(pulse, 1080)).toEqual(drafting);
   });
 });

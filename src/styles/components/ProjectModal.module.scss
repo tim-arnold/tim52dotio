@@ -48,12 +48,22 @@
   overscroll-behavior: contain;
 }
 
-.close {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
+// Zero-height sticky bar, so Close stays reachable while the content scrolls, without taking up a row.
+// It sits over the screenshot's corner at rest; only heading text can pass under it when scrolled.
+.closeBar {
+  position: sticky;
+  top: 0;
   z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+}
+
+.close {
   display: inline-flex;
+  flex-shrink: 0;
+  height: fit-content;
+  margin: 0.75rem 0.75rem 0 0;
   align-items: center;
   gap: 0.4rem;
   padding: 0.45rem 0.9rem;

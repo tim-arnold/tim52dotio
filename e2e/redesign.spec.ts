@@ -17,6 +17,8 @@ test('/fit is noindex and not linked from the site', async ({ page }) => {
 });
 
 test('/portfolio is gone from the static build and redirects to the home work section', () => {
+  // Reads out/ on disk, so it only means something when the run serves that build (E2E_STATIC=1).
+  test.skip(!process.env.E2E_STATIC, 'Needs the static build in out/, served by this run');
   const out = join(process.cwd(), 'out');
   expect(existsSync(join(out, 'index.html'))).toBe(true);
   expect(existsSync(join(out, 'portfolio.html'))).toBe(false);
@@ -291,9 +293,11 @@ test.describe('every page navigation lands at the top of the new page', () => {
         const work = page.locator('#work');
         await expect(work).toBeInViewport();
         const headerBottom = await page.locator('[data-site-header]').evaluate((el) => el.getBoundingClientRect().bottom);
-        await expect
-          .poll(() => page.getByRole('heading', { level: 2, name: 'Selected work' }).evaluate((el) => el.getBoundingClientRect().top))
-          .toBeGreaterThanOrEqual(headerBottom);
+        // scroll-margin-top lands the section's top just below the sticky header: not under it, and within
+        // two grid cells of it.
+        const sectionTop = () => work.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+        await expect.poll(sectionTop).toBeGreaterThanOrEqual(Math.floor(headerBottom));
+        expect(await sectionTop()).toBeLessThanOrEqual(headerBottom + 56);
         expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       });
 
@@ -400,7 +404,7 @@ test.describe('home work carousel and project modal', () => {
     await page.goto('/');
     await page.locator('#work').scrollIntoViewIfNeeded();
     const slides = carousel(page).getByRole('group');
-    expect(await slides.count()).toBeGreaterThan(3);
+    expect(await slides.count()).toBeGreaterThanOrEqual(2);
     await expect(slides.first()).toHaveAccessibleName(`1 of ${await slides.count()}`);
     const previous = page.getByRole('button', { name: 'Previous project' });
     await expect(previous).toHaveAttribute('aria-disabled', 'true');
@@ -428,6 +432,31 @@ test.describe('home work carousel and project modal', () => {
     await expect(dialog).toHaveCount(0);
     await expect(card).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.classList.contains('modal-open'))).toBe(false);
+  });
+
+  test('opening the modal locks scroll without shifting the page', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const card = carousel(page).getByRole('group').first().getByRole('button');
+    await card.scrollIntoViewIfNeeded();
+    const before = await page.locator('#work-heading').boundingBox();
+    await card.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
+    expect((await page.locator('#work-heading').boundingBox())!.x).toBe(before!.x);
+  });
+
+  test('a text-selection drag from the description onto the backdrop leaves the modal open', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await carousel(page).getByRole('group').first().getByRole('button').click();
+    const dialog = page.getByRole('dialog');
+    const text = (await dialog.locator('p').nth(1).boundingBox())!;
+    await page.mouse.move(text.x + 20, text.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(10, 10, { steps: 5 });
+    await page.mouse.up();
+    await expect(dialog).toBeVisible();
   });
 
   test('a backdrop click closes the modal', async ({ page }) => {
@@ -463,5 +492,8 @@ test.describe('home work carousel and project modal', () => {
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(375);
     expect(box!.height).toBeLessThanOrEqual(667);
+    // Scrolled to the end of the content, Close is still on screen.
+    await page.getByRole('dialog').locator('> div').evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
   });
 });

@@ -21,6 +21,9 @@ export function modalScreenshotUrl(project: Project): string {
 export default function ProjectModal({ project, onClose }: { project: Project; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  // Where the current press began: a drag that starts in the panel and ends on the backdrop (selecting
+  // text, say) gets its click on the dialog, their common ancestor, and must not close it.
+  const pressTarget = useRef<EventTarget | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const titleId = `project-dialog-title-${project._id}`;
@@ -54,15 +57,22 @@ export default function ProjectModal({ project, onClose }: { project: Project; o
           close();
         }
       }}
-      // The dialog has no padding, so a click whose target is the dialog itself landed on the backdrop.
+      onPointerDown={(e) => {
+        pressTarget.current = e.target;
+      }}
+      // The dialog has no padding, so a press and click whose target is the dialog itself is on the backdrop.
       onClick={(e) => {
-        if (e.target === e.currentTarget) close();
+        const pressedBackdrop = pressTarget.current === e.currentTarget;
+        pressTarget.current = null;
+        if (pressedBackdrop && e.target === e.currentTarget) close();
       }}
     >
       <div className={styles.content}>
-        <button ref={closeRef} type="button" className={styles.close} onClick={close}>
-          Close <span aria-hidden="true">×</span>
-        </button>
+        <div className={styles.closeBar}>
+          <button ref={closeRef} type="button" className={styles.close} onClick={close}>
+            Close <span aria-hidden="true">×</span>
+          </button>
+        </div>
         <div className={styles.media}>
           <Image
             src={modalScreenshotUrl(project)}

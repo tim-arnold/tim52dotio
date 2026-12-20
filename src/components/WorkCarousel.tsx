@@ -20,6 +20,8 @@ export default function WorkCarousel({ projects }: { projects: Project[] }) {
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(false);
   const [active, setActive] = useState<Project | null>(null);
+  // Previous and Next need JS, so they render only after hydration; without JS the track still scrolls.
+  const [mounted, setMounted] = useState(false);
 
   const update = useCallback(() => {
     const track = trackRef.current;
@@ -31,12 +33,15 @@ export default function WorkCarousel({ projects }: { projects: Project[] }) {
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
+    setMounted(true);
     update();
     track.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    // The track's own size changes (viewport, fonts, images, scrollbar gutter) can move the ends.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(track);
     return () => {
       track.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
+      observer?.disconnect();
     };
   }, [update]);
 
@@ -63,27 +68,32 @@ export default function WorkCarousel({ projects }: { projects: Project[] }) {
 
   return (
     <div className={styles.carousel} role="region" aria-roledescription="carousel" aria-label="Projects">
+      {/* The row is always there, so the buttons appearing after hydration don't shift the cards. */}
       <div className={styles.controls}>
-        <button
-          type="button"
-          className={styles.control}
-          aria-label="Previous project"
-          aria-controls="work-track"
-          aria-disabled={atStart}
-          onClick={() => move(-1)}
-        >
-          <span aria-hidden="true">←</span>
-        </button>
-        <button
-          type="button"
-          className={styles.control}
-          aria-label="Next project"
-          aria-controls="work-track"
-          aria-disabled={atEnd}
-          onClick={() => move(1)}
-        >
-          <span aria-hidden="true">→</span>
-        </button>
+        {mounted && (
+          <>
+            <button
+              type="button"
+              className={styles.control}
+              aria-label="Previous project"
+              aria-controls="work-track"
+              aria-disabled={atStart}
+              onClick={() => move(-1)}
+            >
+              <span aria-hidden="true">←</span>
+            </button>
+            <button
+              type="button"
+              className={styles.control}
+              aria-label="Next project"
+              aria-controls="work-track"
+              aria-disabled={atEnd}
+              onClick={() => move(1)}
+            >
+              <span aria-hidden="true">→</span>
+            </button>
+          </>
+        )}
       </div>
       <ul id="work-track" ref={trackRef} className={styles.track} data-track="">
         {projects.map((project, i) => (

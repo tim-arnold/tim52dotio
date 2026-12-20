@@ -32,6 +32,10 @@
 html {
   max-width: 100vw;
   overflow-x: hidden;
+  // Keeps the scrollbar's space when menu-open or modal-open hides overflow, so the page doesn't shift
+  // under a classic scrollbar. The fixed grid and staged drawings measure from the viewport's left edge,
+  // which the gutter (on the right) doesn't move.
+  scrollbar-gutter: stable;
   scroll-behavior: smooth;
   background: var(--bg);
 }

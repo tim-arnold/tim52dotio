@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import WorkCarousel from '@/components/WorkCarousel';
 import { modalScreenshotUrl } from '@/components/ProjectModal';
 import type { Project } from '@/lib/sanity.queries';
@@ -27,6 +28,21 @@ const SCROLL_WIDTH = SLIDE_STEP * 4 - 20;
 let reduce = false;
 let scrollBy: jest.Mock;
 
+class FakeResizeObserver {
+  constructor(private callback: ResizeObserverCallback) {
+    resizeObservers.add(this);
+  }
+  observe() {}
+  unobserve() {}
+  disconnect() {
+    resizeObservers.delete(this);
+  }
+  trigger() {
+    this.callback([], this as unknown as ResizeObserver);
+  }
+}
+const resizeObservers = new Set<FakeResizeObserver>();
+
 beforeAll(() => {
   // jsdom has no <dialog> behavior; mirror the browser's open/close and close event.
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
@@ -51,6 +67,8 @@ beforeEach(() => {
     removeEventListener: jest.fn(),
     dispatchEvent: jest.fn(),
   }));
+  resizeObservers.clear();
+  window.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver;
   scrollBy = jest.fn();
   Element.prototype.scrollBy = scrollBy;
   Element.prototype.scrollIntoView = jest.fn();
@@ -89,6 +107,25 @@ describe('WorkCarousel', () => {
       expect(slide).toHaveAccessibleName(`${i + 1} of 4`);
       expect(within(slide).getByRole('button', { name: `Project ${i + 1}` })).toBeInTheDocument();
     });
+  });
+
+  it('server-renders the cards without the Previous and Next controls, which need JS', () => {
+    const html = renderToStaticMarkup(<WorkCarousel projects={projects} />);
+    expect(html).toContain('Project 1');
+    expect(html).not.toContain('Next project');
+    expect(html).not.toContain('Previous project');
+  });
+
+  it('re-checks the ends when the track resizes', () => {
+    render(<WorkCarousel projects={projects} />);
+    const next = screen.getByRole('button', { name: 'Next project' });
+    expect(next).toHaveAttribute('aria-disabled', 'false');
+    // The track grows wide enough to show every slide.
+    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.track !== undefined ? SCROLL_WIDTH : 0;
+    });
+    act(() => resizeObservers.forEach((ro) => ro.trigger()));
+    expect(next).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('disables Previous at the start and Next at the end', () => {
@@ -183,11 +220,33 @@ describe('ProjectModal, opened from a card', () => {
 
   it('closes on a backdrop click but not a click inside the content', () => {
     const { card, dialog } = open();
-    fireEvent.click(within(dialog).getByText(projects[1].description));
+    const description = within(dialog).getByText(projects[1].description);
+    fireEvent.pointerDown(description);
+    fireEvent.click(description);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.pointerDown(dialog);
     fireEvent.click(dialog);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(card).toHaveFocus();
+  });
+
+  it('stays open when a text-selection drag starts inside and ends on the backdrop', () => {
+    const { dialog } = open();
+    fireEvent.pointerDown(within(dialog).getByText(projects[1].description));
+    // Browsers fire the click on the common ancestor, the dialog itself.
+    fireEvent.click(dialog);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('stays open when a press starts on the backdrop and ends inside the panel', () => {
+    const { dialog } = open();
+    fireEvent.pointerDown(dialog);
+    fireEvent.click(within(dialog).getByText(projects[1].description));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    // A click with no fresh pointerdown on the backdrop does not reuse the stale one.
+    fireEvent.pointerDown(within(dialog).getByText(projects[1].description));
+    fireEvent.click(dialog);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('requests a large WebP screenshot from the Sanity CDN', () => {

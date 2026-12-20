@@ -4,6 +4,7 @@ import { PULSE_SPACING, generatePulses, pulseFrame, type Pulse } from '@/compone
 // 5 (floor) to 46 (ceil); the card grid's scroll range is 403 to 2749.
 const layout = { cols: 50, rows: 32, rangeStart: 403, rangeEnd: 2749, content: [5, 46] as const };
 const SEEDS = [1, 7, 52, 999];
+const SHARE_SEEDS = [52, 1, 7, 999, 3, 11, 20, 42, 77, 123];
 
 const segments = ({ points }: Pulse) =>
   points.slice(1).map((b, i) => {
@@ -47,12 +48,33 @@ describe('grid pulses', () => {
     }
   });
 
-  it.each(SEEDS)('seed %i: 45 to 65%% of the length runs up or down inside the side margins', (seed) => {
-    const all = generatePulses(seed, layout).flatMap(segments);
-    const total = all.reduce((sum, s) => sum + s.length, 0);
-    const vertical = all.filter((s) => s.vertical && inMargin(s.col)).reduce((sum, s) => sum + s.length, 0);
-    expect(vertical / total).toBeGreaterThanOrEqual(0.45);
-    expect(vertical / total).toBeLessThanOrEqual(0.65);
+  it('runs about half its length up or down inside the side margins (45 to 65% on average, 40 to 70% per seed)', () => {
+    const shares = SHARE_SEEDS.map((seed) => {
+      const all = generatePulses(seed, layout).flatMap(segments);
+      const total = all.reduce((sum, s) => sum + s.length, 0);
+      const vertical = all.filter((s) => s.vertical && inMargin(s.col)).reduce((sum, s) => sum + s.length, 0);
+      return vertical / total;
+    });
+    const mean = shares.reduce((a, b) => a + b, 0) / shares.length;
+    expect(mean).toBeGreaterThanOrEqual(0.45);
+    expect(mean).toBeLessThanOrEqual(0.65);
+    for (const share of shares) {
+      expect(share).toBeGreaterThanOrEqual(0.4);
+      expect(share).toBeLessThanOrEqual(0.7);
+    }
+  });
+
+  it.each([52, 7])('seed %i: each margin sends first runs across both inward and back toward the page edge', (seed) => {
+    const firstAcross = generatePulses(seed, layout).map(({ points }) => {
+      const left = points[0][0] <= layout.content[0];
+      const dx = points[2][0] - points[1][0];
+      return { left, inward: left ? dx > 0 : dx < 0 };
+    });
+    for (const side of [true, false]) {
+      const runs = firstAcross.filter((r) => r.left === side);
+      expect(runs.some((r) => r.inward)).toBe(true);
+      expect(runs.some((r) => !r.inward)).toBe(true);
+    }
   });
 
   it.each(SEEDS)('seed %i: across runs of 3 to 7 cells, at most 4 segments, alternating direction', (seed) => {

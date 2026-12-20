@@ -23,9 +23,9 @@ const JITTER = 0.5;
 // Keep pulses below the sticky header (about 2.4 cells).
 const TOP_ROW = 3;
 // Chance an across run heads in behind the cards rather than back toward the page edge.
-const INWARD_CHANCE = 0.4;
+const INWARD_CHANCE = 0.45;
 // Chance of a fourth segment (a second run across).
-const FOURTH_SEGMENT_CHANCE = 0.3;
+const FOURTH_SEGMENT_CHANCE = 0.4;
 
 export interface PulseLayout {
   /** Whole grid cells in the viewport. */
@@ -62,14 +62,17 @@ export function generatePulses(seed: number, { cols, rows, rangeStart, rangeEnd,
   const bottomRow = rows - 1;
 
   const pulses: Pulse[] = [];
+  // Alternate sides, starting from a random one.
+  const firstLeft = random() < 0.5;
   for (let i = 0; i < count; i++) {
-    // Alternate sides, with a random first side.
-    const left = (i + (random() < 0.5 ? 0 : 1)) % 2 === 0;
+    const left = (i % 2 === 0) === firstLeft;
     const [lo, hi] = left ? leftMargin : rightMargin;
     const inward = left ? 1 : -1;
 
-    // Start toward the margin's inner edge when it's wide enough, so a run back toward the page edge fits.
-    let c = int(hi - lo >= 3 ? lo + 3 : lo, hi);
+    // Start toward the margin's inner edge (beside the cards) when it's wide enough, so a run back toward
+    // the page edge fits. The inner edge is `hi` for the left margin and `lo` for the right.
+    const wide = hi - lo >= 3;
+    let c = left ? int(wide ? lo + 3 : lo, hi) : int(lo, wide ? hi - 3 : hi);
     let r = int(TOP_ROW, bottomRow);
     const points: GridPoint[] = [[c, r]];
     let down = r < (TOP_ROW + bottomRow) / 2;

@@ -100,7 +100,8 @@
   }
 }
 
-// Sits above the stretched button so it stays its own target.
+// The no-JS fallback link: rendered only inside <noscript>, so JS users never see it. It sits above the
+// stretched button so it stays its own target.
 .visit {
   position: relative;
   z-index: 1;

@@ -10,13 +10,13 @@ Redesign tim52.io for its primary audience, **nonprofit clients**, with a distin
 
 ## Scope
 
-In scope: site-wide design system, navigation, footer and contact, home page (including a Selected work carousel with a project modal, which replaced the `/portfolio` page), `/services`, a new unlisted `/fit` page, removal of `/code-samples`, and the client-facing reframing of the AI chat.
+In scope: site-wide design system, site header, footer and contact, home page (including a Selected work carousel with a project modal, which replaced the `/portfolio` page), `/services`, a new unlisted `/fit` page, removal of `/code-samples`, and the client-facing reframing of the AI chat.
 
 Out of scope (future):
 
 - **Logo wall** ("Organizations I've worked with"). Needs logos Tim has permission to show.
 - Any change to `/evals` (separate Astro build copied into `out/evals/`).
-- Any change to `public/test-recipients/privacy.html` (Chrome extension privacy policy, reached directly from the Chrome Web Store, not linked in site nav).
+- Any change to `public/test-recipients/privacy.html` (Chrome extension privacy policy, reached directly from the Chrome Web Store, not linked from the site).
 
 ## Brand constraints
 
@@ -175,7 +175,7 @@ Shapes are fixed by concept; exact coordinates are finalized during implementati
 4. **Selected work**: a carousel of every published project by Sanity `order` (see "Selected work carousel and project modal" below). Work `<Draft>`.
 5. **Ask about working with me**: `AskAI` rendered directly (no tabs), privacy notice retained. Chat `<Draft>`.
 6. **Contact** (lives in the root layout, closes every page): left column pitch, `tim@tim52.io`, "Currently available for fractional and project work."; right column the existing `ContactForm` restyled, logic and Cloudflare function unchanged. Contact `<Draft>`.
-7. **Footer**: copyright, social links.
+7. **Footer**: copyright and the social links (the same shared list as the header).
 
 ### Data flow
 
@@ -194,12 +194,12 @@ Shapes are fixed by concept; exact coordinates are finalized during implementati
 
 ### Selected work carousel and project modal
 
-The `/portfolio` page is gone. Its projects live in the home page's Selected work section, which is the target of the nav's **Work** link.
+The `/portfolio` page is gone. Its projects live in the home page's Selected work section (`/#work`), reached by scrolling the home page, the `/portfolio` redirect, or the 404 page's "my work" link. The header has no page links.
 
 - **Carousel (`WorkCarousel.tsx`).** Every published project, in Sanity `order`. A native horizontal scroller (`<ul>` of `<li>` slides) with CSS scroll snap: about three cards visible from 1024px, two on tablets, and about 1.15 on phones, so the next card peeks in. The track scrolls; the page never scrolls sideways. No autoplay and no looping motion.
-- **Accessibility (WAI-ARIA APG carousel, no autoplay).** The wrapper is `role="region"` with `aria-roledescription="carousel"` and the name "Projects". Each slide holds a `role="group"` with `aria-roledescription="slide"` and `aria-label="N of M"`. Previous and Next buttons ("Previous project", "Next project") move by one slide width, smoothly unless reduced motion is on; at the ends they are `aria-disabled` so focus is never lost. Tabbing to a card scrolls its slide into view.
-- **Card (`ProjectCard.tsx`).** 16:9 screenshot honoring `screenshotPosition`; emerald small-caps meta "agency · role"; H3 title; description clamped to two lines; up to four tech chips. The title is a button whose hit area covers the card and opens the project modal. A "Visit site ↗" link to the live site sits beside it (never inside), opens a new tab, and says so in its accessible name, so the card still works without JS. Screenshot URLs request `?w=1200&fm=webp`.
-- **Modal (`ProjectModal.tsx`).** A native `<dialog>` opened with `showModal()` and labeled by the project title (H2). It shows a large screenshot (`?w=1600&fm=webp`, with Sanity alt text), meta, the full description, every tech chip, and a "Visit site ↗" button link that opens a new tab and says so. Close button, Escape, and a backdrop click all close it; focus moves to Close on open and returns to the card on close. Page scroll is locked with `html.modal-open`; `scrollbar-gutter: stable` on `html` keeps the page from shifting. Dark surface, `--line` border, about 960px wide; it scrolls internally on short viewports. A short one-time fade and scale on open, none under reduced motion.
+- **Accessibility (WAI-ARIA APG carousel, no autoplay).** The wrapper is `role="region"` with `aria-roledescription="carousel"` and the name "Projects". Each slide holds a `role="group"` with `aria-roledescription="slide"` and `aria-label="N of M"`. Previous and Next buttons ("Previous project", "Next project") move by one slide width, smoothly unless reduced motion is on; at the ends they are `aria-disabled` so focus is never lost. They need JS, so they render only after hydration, in a row whose height is reserved so the cards don't shift. Tabbing to a card scrolls its slide into view.
+- **Card (`ProjectCard.tsx`).** 16:9 screenshot honoring `screenshotPosition`; emerald small-caps meta "agency · role"; H3 title; description clamped to two lines; up to four tech chips. The title is a button whose hit area covers the card and opens the project modal, which has the visit link, so the card shows no visit link to JS users. Without JS the button does nothing, so a "Visit site ↗" link rendered only inside `<noscript>` sits beside it (never inside), opens a new tab, and says so in its accessible name ("Visit site, {title} (opens in a new tab)"). Screenshot URLs request `?w=1200&fm=webp`.
+- **Modal (`ProjectModal.tsx`).** A native `<dialog>` opened with `showModal()` and labeled by the project title (H2). It shows a large screenshot (`?w=1600&fm=webp`, with Sanity alt text), meta, the full description, every tech chip, and a "Visit site ↗" button link that opens a new tab and says so. Close button, Escape, and a backdrop click all close it. A backdrop click counts only when the press begins, ends, and clicks on the backdrop, so a drag between the panel and the backdrop (selecting text, say) leaves it open. Close stays pinned to the top of the scrolling content; focus moves to Close on open and returns to the card on close. Page scroll is locked with `html.modal-open`; `scrollbar-gutter: stable` on `html` keeps the page from shifting. Dark surface, `--line` border, about 960px wide; it scrolls internally on short viewports. A short one-time fade and scale on open, none under reduced motion.
 - **Redirect.** `public/_redirects` (Cloudflare Pages) sends `/portfolio` and `/portfolio/` to `/#work` with a 301.
 
 ### `/services`: numbered rows
@@ -211,7 +211,7 @@ The `/portfolio` page is gone. Its projects live in the home page's Selected wor
 ### `/fit`: new, unlisted
 
 - Hosts `FitAssessment` with a short intro for hiring managers.
-- Not in nav, footer, or sitemap. `robots: { index: false, follow: false }`.
+- Not linked from the header, footer, or any page, and not in the sitemap. `robots: { index: false, follow: false }`.
 - Delete `AIInterface.tsx` and its SCSS module (tab wrapper no longer needed).
 
 ### Removals

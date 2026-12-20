@@ -21,9 +21,11 @@ export function modalScreenshotUrl(project: Project): string {
 export default function ProjectModal({ project, onClose }: { project: Project; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  // Where the current press began: a drag that starts in the panel and ends on the backdrop (selecting
-  // text, say) gets its click on the dialog, their common ancestor, and must not close it.
-  const pressTarget = useRef<EventTarget | null>(null);
+  // Where the current press began and ended. A press that crosses between the panel and the backdrop, in
+  // either direction (selecting text, say), gets its click on the dialog, their common ancestor, and must
+  // not close it.
+  const pressDown = useRef<EventTarget | null>(null);
+  const pressUp = useRef<EventTarget | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const titleId = `project-dialog-title-${project._id}`;
@@ -65,13 +67,20 @@ export default function ProjectModal({ project, onClose }: { project: Project; o
         }
       }}
       onPointerDown={(e) => {
-        pressTarget.current = e.target;
+        pressDown.current = e.target;
+        pressUp.current = null;
       }}
-      // The dialog has no padding, so a press and click whose target is the dialog itself is on the backdrop.
+      onPointerUp={(e) => {
+        pressUp.current = e.target;
+      }}
+      // The dialog has no padding, so a target of the dialog itself is the backdrop. Close only when the
+      // press began, ended, and clicked there.
       onClick={(e) => {
-        const pressedBackdrop = pressTarget.current === e.currentTarget;
-        pressTarget.current = null;
-        if (pressedBackdrop && e.target === e.currentTarget) close();
+        const dialog = e.currentTarget;
+        const onBackdrop = pressDown.current === dialog && pressUp.current === dialog && e.target === dialog;
+        pressDown.current = null;
+        pressUp.current = null;
+        if (onBackdrop) close();
       }}
     >
       <div className={styles.content}>

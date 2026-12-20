@@ -249,6 +249,7 @@ describe('ProjectModal, opened from a card', () => {
     fireEvent.click(description);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.pointerDown(dialog);
+    fireEvent.pointerUp(dialog);
     fireEvent.click(dialog);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(card).toHaveFocus();
@@ -264,8 +265,10 @@ describe('ProjectModal, opened from a card', () => {
 
   it('stays open when a press starts on the backdrop and ends inside the panel', () => {
     const { dialog } = open();
+    // Browsers fire this click on the common ancestor, the dialog itself.
     fireEvent.pointerDown(dialog);
-    fireEvent.click(within(dialog).getByText(projects[1].description));
+    fireEvent.pointerUp(within(dialog).getByText(projects[1].description));
+    fireEvent.click(dialog);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     // A click with no fresh pointerdown on the backdrop does not reuse the stale one.
     fireEvent.pointerDown(within(dialog).getByText(projects[1].description));

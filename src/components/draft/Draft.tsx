@@ -15,6 +15,7 @@ import {
   toPixels,
 } from './geometry';
 import { docTop } from './dom';
+import { revealDrafts } from './pending';
 import styles from '@/styles/components/Draft.module.scss';
 
 interface DraftProps {
@@ -94,6 +95,8 @@ export default function Draft({
     const narrow = window.matchMedia(narrowQuery(staticBelow));
     const update = () => setStaged(!reduce.matches && !narrow.matches);
     update();
+    // Staged or not, this drawing has settled before paint (layout effect), so stop hiding inline drawings.
+    revealDrafts();
     reduce.addEventListener?.('change', update);
     narrow.addEventListener?.('change', update);
     return () => {
@@ -221,8 +224,9 @@ export default function Draft({
           tween = gsap.to(state, { load: 1, duration: LOAD_SECONDS, ease: 'power3.out', onUpdate: draw });
         })
         .catch(() => {
-          // If GSAP fails, fall back to the finished inline drawing.
+          // If GSAP fails, fall back to the finished inline drawing, and make sure it isn't hidden.
           if (!cancelled) setStaged(false);
+          revealDrafts();
         });
     }
 

@@ -6,6 +6,7 @@ import ContactSection from "../components/ContactSection";
 import Footer from "../components/Footer";
 import Navigation from "../components/Navigation";
 import ScrollReveal from "../components/ScrollReveal";
+import { DRAFT_PENDING } from "../components/draft/pending";
 
 const archivo = Archivo({
   subsets: ["latin"],
@@ -84,6 +85,8 @@ export const metadata: Metadata = {
 
 export const viewport = "width=device-width, initial-scale=1, viewport-fit=cover";
 
+const DRAFT_PENDING_SCRIPT = `(function(){try{var d=document.documentElement;if(window.matchMedia('(prefers-reduced-motion: no-preference)').matches){d.classList.add('${DRAFT_PENDING}');setTimeout(function(){d.classList.remove('${DRAFT_PENDING}')},3000)}}catch(e){}})()`;
+
 export default function RootLayout({
                                      children,
                                    }: Readonly<{
@@ -91,6 +94,12 @@ export default function RootLayout({
 }>) {
   return (
       <html lang="en" className={archivo.variable} suppressHydrationWarning={true}>
+      <head>
+        {/* Runs before first paint: hides drawings that will be staged so the finished server-rendered
+            drawing doesn't flash before it rewinds. Draft removes the class once it stages; the timer is a
+            one-time fallback that reveals the finished drawings if the app JS never runs. */}
+        <script dangerouslySetInnerHTML={{ __html: DRAFT_PENDING_SCRIPT }} />
+      </head>
       <body>
       <div className="plan-grid" aria-hidden="true" />
       <ErrorBoundary>

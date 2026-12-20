@@ -184,6 +184,22 @@ main:focus {
   background-position: 0 0;
 }
 
+/* While <html> has .draft-pending (set before first paint by the root layout's head script, and only when
+   motion is allowed), hide inline drawings that will be staged at this width, so the finished
+   server-rendered drawing doesn't flash before Draft rewinds it. Staged drawings are portaled out of
+   [data-draft-root], so they are unaffected. Below each staticBelow the static drawing is never hidden. */
+@media (min-width: 1000px) {
+  .draft-pending [data-draft-root][data-static-below='1000'] svg[data-draft] {
+    visibility: hidden;
+  }
+}
+
+@media (min-width: 1024px) {
+  .draft-pending [data-draft-root][data-static-below='1024'] svg[data-draft] {
+    visibility: hidden;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

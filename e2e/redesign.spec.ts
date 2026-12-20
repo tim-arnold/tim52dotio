@@ -116,6 +116,35 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     await expect(page.locator('svg[data-grid-pulses]')).toHaveCount(0);
   });
 
+  test('the finished hero drawing is not visible before hydration at 1440', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const svg = document.querySelector('[data-draft-root] svg[data-draft][width="504"]');
+        // Inline means not yet staged; it must be hidden. Already staged (portaled) is fine.
+        (window as unknown as { __heroInline: string }).__heroInline = svg ? getComputedStyle(svg).visibility : 'staged';
+      });
+    });
+    await page.goto('/');
+    expect(await page.evaluate(() => (window as unknown as { __heroInline: string }).__heroInline)).not.toBe('visible');
+  });
+
+  test('if the app JS never runs, the finished drawings appear after the fallback', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route('**/_next/static/chunks/**', (route) => route.abort());
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const svg = document.querySelector('[data-draft-root] svg[data-draft][width="504"]');
+        (window as unknown as { __heroInline: string }).__heroInline = svg ? getComputedStyle(svg).visibility : 'missing';
+      });
+    });
+    await page.goto('/');
+    expect(await page.evaluate(() => (window as unknown as { __heroInline: string }).__heroInline)).toBe('hidden');
+    const hero = page.locator('[data-draft-root] svg[data-draft][width="504"]');
+    await expect(hero).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('html')).not.toHaveClass(/draft-pending/);
+  });
+
   test('at 375 wide, drawings stay inline', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');

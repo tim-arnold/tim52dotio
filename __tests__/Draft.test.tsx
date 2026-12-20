@@ -180,6 +180,20 @@ describe('Draft', () => {
     }
   });
 
+  it.each([
+    ['stages', {}],
+    ['stays static below its breakpoint', { narrow: true }],
+  ])('removes draft-pending from <html> once it settles (%s)', (_label, media) => {
+    setMedia(media);
+    document.documentElement.classList.add('draft-pending');
+    render(
+      <section>
+        <Draft drawing={servicesDrawing} />
+      </section>,
+    );
+    expect(document.documentElement.classList.contains('draft-pending')).toBe(false);
+  });
+
   it('falls back to the finished inline drawing if GSAP fails', async () => {
     mockTo.mockImplementation(() => {
       throw new Error('GSAP failed');
@@ -191,5 +205,6 @@ describe('Draft', () => {
     );
     await waitFor(() => expect(container.querySelector('svg[data-draft]')).not.toBeNull());
     expect(offsets().every((o) => o === '')).toBe(true);
+    expect(document.documentElement.classList.contains('draft-pending')).toBe(false);
   });
 });

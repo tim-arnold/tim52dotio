@@ -61,7 +61,7 @@ describe('ScrollToTop', () => {
   });
 
   it('does not leave a stale popstate flag after a popstate with no pathname change, so the ' +
-    'next real navigation still forces the top (e.g. Back from a same-page #contact link, then a nav click)', () => {
+    'next real navigation still forces the top (e.g. Back from a same-page #contact link, then a link click)', () => {
     const { rerender } = render(<ScrollToTop />);
 
     // A same-page hash link (e.g. "#contact") doesn't change the pathname, so pushes /#contact without
@@ -71,7 +71,7 @@ describe('ScrollToTop', () => {
     window.history.pushState({}, '', '/');
     window.dispatchEvent(new PopStateEvent('popstate'));
 
-    // An ordinary nav click now changes the pathname for real.
+    // An ordinary link click now changes the pathname for real.
     window.history.pushState({}, '', '/services');
     pathname = '/services';
     rerender(<ScrollToTop />);

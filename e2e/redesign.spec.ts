@@ -45,7 +45,7 @@ test('home sections render proof first', async ({ page }) => {
 
 test('contact section closes inner pages without a nav link', async ({ page }) => {
   await page.goto('/services');
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Contact' })).toHaveCount(0);
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Contact' })).toHaveCount(0);
   await expect(page.locator('#contact')).toHaveCount(1);
 });
 
@@ -275,20 +275,14 @@ test.describe('every page navigation lands at the top of the new page', () => {
     await page.waitForTimeout(100);
   }
 
-  async function openMobileMenuIfPresent(page: Page) {
-    const toggle = page.getByRole('button', { name: /Open menu/ });
-    if (await toggle.isVisible()) await toggle.click();
-  }
-
   for (const vp of VIEWPORTS) {
     test.describe(vp.name, () => {
       test.use({ viewport: { width: vp.width, height: vp.height } });
 
-      test('nav Work link from another page lands on the home work section, below the header', async ({ page }) => {
-        await page.goto('/services');
-        await scrollPartway(page);
-        await openMobileMenuIfPresent(page);
-        await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Work' }).click();
+      test('a /#work link from another page lands on the home work section, below the header', async ({ page }) => {
+        // The 404 page's "my work" link is the site's remaining /#work link.
+        await page.goto('/no-such-page');
+        await page.getByRole('link', { name: 'my work' }).click();
         await page.waitForURL(/\/#work$/);
         const work = page.locator('#work');
         await expect(work).toBeInViewport();
@@ -301,14 +295,10 @@ test.describe('every page navigation lands at the top of the new page', () => {
         expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       });
 
-      test('nav Services link lands at the top', async ({ page }) => {
+      test('home "All services" link lands at the top', async ({ page }) => {
         await page.goto('/');
         await scrollPartway(page);
-        await openMobileMenuIfPresent(page);
-        await page
-          .getByRole('navigation', { name: 'Main navigation' })
-          .getByRole('link', { name: 'Services' })
-          .click();
+        await page.getByRole('link', { name: 'All services' }).click();
         await page.waitForURL('**/services');
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
       });
@@ -347,15 +337,14 @@ test.describe('every page navigation lands at the top of the new page', () => {
         // re-measuring, fonts) between leaving and returning to the page. What matters is that back
         // navigation is not caught by our "jump to top" correction and lands substantially back where
         // the person was, not at scrollY 0.
-        await page.goto('/');
+        await page.goto('/services');
         await scrollPartway(page);
         const before = await page.evaluate(() => Math.round(window.scrollY));
-        await openMobileMenuIfPresent(page);
-        await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Services' }).click();
-        await page.waitForURL('**/services');
+        await page.getByRole('link', { name: 'tim52, home' }).click();
+        await page.waitForURL(/\/$/);
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
         await page.goBack();
-        await page.waitForURL(/\/$/);
+        await page.waitForURL('**/services');
         await page.waitForTimeout(300);
         const after = await page.evaluate(() => Math.round(window.scrollY));
         expect(after).toBeGreaterThan(before * 0.3);
@@ -378,8 +367,8 @@ test.describe('every page navigation lands at the top of the new page', () => {
 
   test('a popstate with no pathname change does not leave a stale flag that skips the next real nav', async ({ page }) => {
     // Failing sequence: visit / -> click "Start a conversation" (#contact, no pathname change) ->
-    // browser Back (popstate fires, pathname still '/', so nothing consumes a naive flag) -> click nav
-    // "Services". Without the href-based popstate check, the leftover flag wrongly makes that last, entirely
+    // browser Back (popstate fires, pathname still '/', so nothing consumes a naive flag) -> click the
+    // home "All services" link. Without the href-based popstate check, the leftover flag wrongly makes that last, entirely
     // unrelated navigation look like a back/forward one and skips the top-jump.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
@@ -387,7 +376,7 @@ test.describe('every page navigation lands at the top of the new page', () => {
     await page.waitForTimeout(300);
     await page.goBack();
     await page.waitForTimeout(300);
-    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Services' }).click();
+    await page.getByRole('link', { name: 'All services' }).click();
     await page.waitForURL('**/services');
     // Settled value, not an immediate read: this navigation's corrective jump (two rAFs after the
     // initial one) needs a moment to land, same as the focus-driven drift it's correcting for.

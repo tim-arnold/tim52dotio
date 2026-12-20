@@ -24,6 +24,9 @@ export default function ServicesSummary({ services }: { services: ServiceCard[] 
               </li>
             ))}
           </ul>
+          <Link href="/services" className={styles.more}>
+            All services <span aria-hidden="true">→</span>
+          </Link>
         </div>
         {/* Fades out six cells early so it clears before the Selected work drawing arrives. */}
         <Draft drawing={servicesDrawing} side="left" fadeLead={GRID_CELL * 6} />

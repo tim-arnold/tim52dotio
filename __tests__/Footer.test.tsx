@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import Footer from '@/components/Footer';
+import { SOCIAL_LINKS } from '@/lib/social';
 
 describe('Footer', () => {
   it('shows the copyright year', () => {
@@ -9,8 +10,10 @@ describe('Footer', () => {
 
   it('links social profiles in new tabs with announced names', () => {
     render(<Footer />);
-    for (const name of ['LinkedIn', 'Bluesky', 'Instagram']) {
-      const link = screen.getByRole('link', { name: `${name} (opens in a new tab)` });
+    expect(SOCIAL_LINKS.map((s) => s.label)).toEqual(['LinkedIn', 'Bluesky', 'Instagram']);
+    for (const { href, label } of SOCIAL_LINKS) {
+      const link = screen.getByRole('link', { name: `${label} (opens in a new tab)` });
+      expect(link).toHaveAttribute('href', href);
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }

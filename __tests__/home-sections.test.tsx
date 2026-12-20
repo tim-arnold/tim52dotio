@@ -64,6 +64,13 @@ describe('ServicesSummary', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'How I can help' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Website Audits/ })).toHaveAttribute('href', '/services#website-audits');
   });
+
+  it('links to all services', () => {
+    render(<ServicesSummary services={[service]} />);
+    const link = screen.getByRole('link', { name: 'All services' });
+    expect(link).toHaveAttribute('href', '/services');
+    expect(link.querySelector('[aria-hidden="true"]')).toHaveTextContent('→');
+  });
 });
 
 describe('SelectedWork', () => {

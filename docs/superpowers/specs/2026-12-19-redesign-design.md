@@ -160,17 +160,18 @@ Shapes are fixed by concept; exact coordinates are finalized during implementati
 
 ## 3. Home page and site chrome
 
-### Navigation (site-wide)
+### Header (site-wide)
 
-- Wordmark left; right: **Work** (`/#work`, the home page's Selected work section; never marked current), **Services** (`/services`), **Contact** (`#contact`).
-- Phones keep the existing accessible hamburger (ARIA, focus trap, Escape), restyled.
-- Remove the Code Samples link. Move LinkedIn and other socials to the footer.
+- Skip link, then the wordmark (home link) on the left and the social links on the right: **LinkedIn**, **Bluesky**, and **Instagram**, in a `<nav aria-label="Social">`. Each opens a new tab and says so in its accessible name. The same list, from one shared module (`src/lib/social.ts`), also appears in the footer.
+- No page links in the header, so there is no hamburger menu. The social links stay on one row beside the wordmark at every width, down to 375px, with targets at least 24 CSS px tall.
+- Pages are reached from the home page: the services summary links to `/services` ("All services →") and each service row, and Selected work is on the home page itself.
+- Remove the Code Samples link.
 
 ### Home sections, in order
 
 1. **Hero**: pill "Nonprofit tech since 2001"; H1 "Technology that works for your mission."; one-line lead; "Start a conversation ↓" button to `#contact`; hero `<Draft>` on the right; plan-paper grid background masked to fade in from the right.
 2. **About + stats**: two columns. Left: large statement and a condensed version of the current bio, with photo (`/images/tim52.webp`). Right: stats **20+** Years, **3** Agencies, **99.9%\*** Nonprofit, footnote "\* The other 0.1% keeps the lights on."
-3. **Services summary**: every published Sanity service card as a compact card (title + tagline), each linking to `/services#<slug>`. Services `<Draft>`.
+3. **Services summary**: every published Sanity service card as a compact card (title + tagline), each linking to `/services#<slug>`, then an "All services →" link to `/services`. Services `<Draft>`.
 4. **Selected work**: a carousel of every published project by Sanity `order` (see "Selected work carousel and project modal" below). Work `<Draft>`.
 5. **Ask about working with me**: `AskAI` rendered directly (no tabs), privacy notice retained. Chat `<Draft>`.
 6. **Contact** (lives in the root layout, closes every page): left column pitch, `tim@tim52.io`, "Currently available for fractional and project work."; right column the existing `ContactForm` restyled, logic and Cloudflare function unchanged. Contact `<Draft>`.
@@ -198,7 +199,7 @@ The `/portfolio` page is gone. Its projects live in the home page's Selected wor
 - **Carousel (`WorkCarousel.tsx`).** Every published project, in Sanity `order`. A native horizontal scroller (`<ul>` of `<li>` slides) with CSS scroll snap: about three cards visible from 1024px, two on tablets, and about 1.15 on phones, so the next card peeks in. The track scrolls; the page never scrolls sideways. No autoplay and no looping motion.
 - **Accessibility (WAI-ARIA APG carousel, no autoplay).** The wrapper is `role="region"` with `aria-roledescription="carousel"` and the name "Projects". Each slide holds a `role="group"` with `aria-roledescription="slide"` and `aria-label="N of M"`. Previous and Next buttons ("Previous project", "Next project") move by one slide width, smoothly unless reduced motion is on; at the ends they are `aria-disabled` so focus is never lost. Tabbing to a card scrolls its slide into view.
 - **Card (`ProjectCard.tsx`).** 16:9 screenshot honoring `screenshotPosition`; emerald small-caps meta "agency · role"; H3 title; description clamped to two lines; up to four tech chips. The title is a button whose hit area covers the card and opens the project modal. A "Visit site ↗" link to the live site sits beside it (never inside), opens a new tab, and says so in its accessible name, so the card still works without JS. Screenshot URLs request `?w=1200&fm=webp`.
-- **Modal (`ProjectModal.tsx`).** A native `<dialog>` opened with `showModal()` and labeled by the project title (H2). It shows a large screenshot (`?w=1600&fm=webp`, with Sanity alt text), meta, the full description, every tech chip, and a "Visit site ↗" button link that opens a new tab and says so. Close button, Escape, and a backdrop click all close it; focus moves to Close on open and returns to the card on close. Page scroll is locked with `html.modal-open`, like the mobile menu's `menu-open`. Dark surface, `--line` border, about 960px wide; it scrolls internally on short viewports. A short one-time fade and scale on open, none under reduced motion.
+- **Modal (`ProjectModal.tsx`).** A native `<dialog>` opened with `showModal()` and labeled by the project title (H2). It shows a large screenshot (`?w=1600&fm=webp`, with Sanity alt text), meta, the full description, every tech chip, and a "Visit site ↗" button link that opens a new tab and says so. Close button, Escape, and a backdrop click all close it; focus moves to Close on open and returns to the card on close. Page scroll is locked with `html.modal-open`; `scrollbar-gutter: stable` on `html` keeps the page from shifting. Dark surface, `--line` border, about 960px wide; it scrolls internally on short viewports. A short one-time fade and scale on open, none under reduced motion.
 - **Redirect.** `public/_redirects` (Cloudflare Pages) sends `/portfolio` and `/portfolio/` to `/#work` with a 301.
 
 ### `/services`: numbered rows
@@ -281,7 +282,7 @@ No schema change: `tagline` and `slug` already exist, and all six currently publ
 - Contrast on `--bg`: `--fg` 17.30:1, `--fg-muted` 10.87:1, `--fg-faint` 5.22:1, `--accent` 9.07:1; `--on-accent` on `--accent` 9.07:1. Recheck any new pairing.
 - Visible emerald focus rings on all interactive elements, including project cards, carousel controls, and service anchors.
 - One H1 per page; sections as H2.
-- Keep skip link and hamburger focus trap.
+- Keep the skip link.
 - Drawings `aria-hidden`; all motion honors reduced motion.
 - New-tab links announce it in their accessible name.
 
@@ -298,7 +299,7 @@ No schema change: `tagline` and `slug` already exist, and all six currently publ
 
 - `draft/geometry.ts`: segment lengths, `pointAt`, window-to-length mapping, reversal symmetry.
 - `Wordmark`: accessible name, home link.
-- `__tests__/Navigation.test.tsx`: updated links; no Code Samples link.
+- `__tests__/Navigation.test.tsx`: wordmark and social links only; no page links, menu toggle, or Code Samples link.
 
 **E2E (Playwright)**
 
@@ -308,7 +309,7 @@ No schema change: `tagline` and `slug` already exist, and all six currently publ
 
 **Manual**
 
-- Keyboard-only pass; 375px viewport; VoiceOver on nav and chat.
+- Keyboard-only pass; 375px viewport; VoiceOver on the header, the work carousel and modal, and chat.
 
 ### Rollout
 

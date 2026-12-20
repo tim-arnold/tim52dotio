@@ -45,10 +45,7 @@ import { usePathname } from 'next/navigation';
  * then wrongly read that leftover flag as "this is back/forward" and skip the top-jump. Comparing hrefs
  * instead means a later, different navigation's href simply won't match the stale recorded one.
  * Mounted high in the layout, before `{children}`, and using a layout effect, so the first jump runs
- * before any page content measures `window.scrollY`. (The mobile nav menu's `html.menu-open` class is
- * released in `Navigation.tsx` synchronously on link click, in the commit that follows the click,
- * before the actual pathname change commits — so by the time this effect's jump runs, the menu is
- * already closed and `overflow: hidden` already lifted; nothing here needs to wait on that.)
+ * before any page content measures `window.scrollY`.
  */
 const CANCEL_EVENTS = ['wheel', 'touchstart', 'keydown'] as const;
 

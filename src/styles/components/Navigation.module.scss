@@ -12,106 +12,47 @@
   border-bottom-color: var(--line);
 }
 
-.nav {
-  position: relative;
+.bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2rem;
+  gap: 1.5rem;
   max-width: var(--container);
   margin: 0 auto;
   padding: 1.25rem var(--gutter);
+
+  @media (max-width: 479px) {
+    gap: 1rem;
+  }
 }
 
-.links {
+// One row at every width; at 375 the three links still fit beside the wordmark.
+.social {
   display: flex;
   gap: 2rem;
   list-style: none;
 
-  @media (max-width: 767px) {
-    display: none;
-  }
-}
-
-.link {
-  color: var(--fg-muted);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  text-decoration: none;
-
-  &:hover {
-    color: var(--fg);
+  @media (max-width: 479px) {
+    gap: 1rem;
   }
 
-  &[aria-current='page'] {
-    color: var(--fg);
-    text-decoration: underline;
-    text-decoration-color: var(--accent);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.4em;
-  }
-}
-
-.toggle {
-  display: none;
-
-  @media (max-width: 767px) {
+  a {
     display: inline-flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 5px;
-    width: 44px;
-    height: 44px;
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-}
+    align-items: center;
+    // WCAG 2.2 target size (2.5.8): at least 24 CSS px tall; the text is wider than 24px.
+    min-height: 2rem;
+    color: var(--fg-muted);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
 
-.bar {
-  display: block;
-  width: 22px;
-  height: 2px;
-  margin: 0 auto;
-  background: var(--fg);
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
+    &:hover {
+      color: var(--fg);
+    }
 
-.toggle[aria-expanded='true'] .bar:nth-child(1) {
-  transform: translateY(7px) rotate(45deg);
-}
-
-.toggle[aria-expanded='true'] .bar:nth-child(2) {
-  opacity: 0;
-}
-
-.toggle[aria-expanded='true'] .bar:nth-child(3) {
-  transform: translateY(-7px) rotate(-45deg);
-}
-
-.panel {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  min-height: 100dvh;
-  padding: 2rem var(--gutter);
-  background: var(--bg);
-
-  ul {
-    display: grid;
-    gap: 1.5rem;
-    list-style: none;
-  }
-
-  .link {
-    color: var(--fg);
-    font-size: 1.75rem;
-    font-weight: 800;
-    font-stretch: var(--stretch-display);
-  }
-
-  @media (min-width: 768px) {
-    display: none;
+    @media (max-width: 479px) {
+      font-size: 0.875rem;
+    }
   }
 }

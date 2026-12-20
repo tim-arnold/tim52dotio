@@ -6,7 +6,7 @@ import { urlFor } from '@/lib/sanity.image';
 import type { Project } from '@/lib/sanity.queries';
 import styles from '@/styles/components/ProjectModal.module.scss';
 
-/** Class on <html> that locks page scroll while the dialog is open (like the mobile menu's `menu-open`). */
+/** Class on <html> that locks page scroll while the dialog is open. See globals.scss. */
 export const MODAL_OPEN = 'modal-open';
 
 export function modalScreenshotUrl(project: Project): string {
@@ -28,18 +28,25 @@ export default function ProjectModal({ project, onClose }: { project: Project; o
   onCloseRef.current = onClose;
   const titleId = `project-dialog-title-${project._id}`;
 
+  // Opens once per mount. Cleanup never calls close(): the close event is queued, so under StrictMode's
+  // effect double-run (or any re-run) it would land after the dialog reopened and unmount it. Unmounting
+  // removes the dialog from the DOM, which takes it out of the top layer anyway.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     const html = document.documentElement;
-    const handleClose = () => onCloseRef.current();
+    // Ignore a stale close event if the dialog is open again by the time it arrives.
+    const handleClose = () => {
+      if (!dialog.open) onCloseRef.current();
+    };
     dialog.addEventListener('close', handleClose);
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      dialog.showModal();
+      closeRef.current?.focus();
+    }
     html.classList.add(MODAL_OPEN);
-    closeRef.current?.focus();
     return () => {
       dialog.removeEventListener('close', handleClose);
-      if (dialog.open) dialog.close();
       html.classList.remove(MODAL_OPEN);
     };
   }, []);

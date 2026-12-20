@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import ProjectCard, { screenshotUrl } from '@/components/ProjectCard';
 import type { Project } from '@/lib/sanity.queries';
 
@@ -27,16 +28,25 @@ describe('ProjectCard', () => {
     expect(onOpen).toHaveBeenCalledWith(project, button);
   });
 
-  it('also links to the live site, beside the button rather than inside it, and announces the new tab', () => {
+  it('shows no visit link to JS users; the dialog has it', () => {
     render(<ProjectCard project={project} onOpen={jest.fn()} />);
-    const link = screen.getByRole('link');
-    expect(link).toHaveAccessibleName(new RegExp(`^Visit site.*${project.title}.*\\(opens in a new tab\\)$`));
-    expect(link).toHaveAttribute('href', 'https://example.org/shark-week');
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    const button = screen.getByRole('button');
-    expect(button).not.toContainElement(link);
-    expect(link).not.toContainElement(button);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Visit site/)).not.toBeInTheDocument();
+  });
+
+  it('keeps a no-JS visit link inside <noscript>, beside the button, announcing the new tab', () => {
+    const html = renderToStaticMarkup(<ProjectCard project={project} onOpen={jest.fn()} />);
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const noscript = doc.querySelector('noscript');
+    expect(noscript).not.toBeNull();
+    expect(noscript!.closest('button')).toBeNull();
+    // DOMParser parses with scripting off, so the <noscript> link is a real element here.
+    const link = noscript!.querySelector('a')!;
+    expect(doc.querySelectorAll('a')).toHaveLength(1);
+    expect(link.getAttribute('href')).toBe('https://example.org/shark-week');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.textContent).toMatch(new RegExp(`^Visit site.*${project.title}.*\\(opens in a new tab\\)$`));
   });
 
   it('shows agency and role, title, description, and at most four tech chips', () => {

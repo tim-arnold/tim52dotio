@@ -417,6 +417,33 @@ test.describe('home work carousel and project modal', () => {
     await expect(previous).toHaveAttribute('aria-disabled', 'false');
   });
 
+  test('the modal stays open after opening (dev StrictMode effect double-run included)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await carousel(page).getByRole('group').first().getByRole('button').click();
+    await page.waitForTimeout(500);
+    await expect(page.locator('dialog[open]')).toHaveCount(1);
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  test('cards have no visit link with JS; the modal has it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await expect(carousel(page).getByRole('link')).toHaveCount(0);
+    await expect(carousel(page).getByText('Visit site')).toHaveCount(0);
+  });
+
+  test('without JS, each card offers a visit link that announces the new tab', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    await page.goto('/');
+    const links = carousel(page).getByRole('link', { name: /^Visit site.*\(opens in a new tab\)$/ });
+    expect(await links.count()).toBe(await carousel(page).getByRole('group').count());
+    await expect(links.first()).toHaveAttribute('target', '_blank');
+    await expect(page.getByRole('button', { name: 'Next project' })).toHaveCount(0);
+    await context.close();
+  });
+
   test('a card opens the project modal, Escape closes it, and focus returns to the card', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');

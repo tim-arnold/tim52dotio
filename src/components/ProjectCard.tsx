@@ -10,9 +10,9 @@ export function screenshotUrl(project: Project): string {
 }
 
 /**
- * A work carousel card. Its primary action is the title button, which stretches over the whole card and
- * opens the project dialog. The "Visit site" link sits beside it (never inside), above the stretched
- * button, so it still works without JS.
+ * A work carousel card. Its only action is the title button, which stretches over the whole card and
+ * opens the project dialog, where the visit link lives. Without JS, a <noscript> "Visit site" link beside
+ * the button (never inside it), above the stretched hit area, reaches the site instead.
  */
 export default function ProjectCard({
   project,
@@ -55,10 +55,13 @@ export default function ProjectCard({
             <li key={tech}>{tech}</li>
           ))}
         </ul>
-        <a href={project.url} target="_blank" rel="noopener noreferrer" className={styles.visit}>
-          Visit site <span aria-hidden="true">↗</span>
-          <span className="sr-only">, {project.title} (opens in a new tab)</span>
-        </a>
+        {/* The dialog has the visit link; without JS the button does nothing, so this is the way to the site. */}
+        <noscript>
+          <a href={project.url} target="_blank" rel="noopener noreferrer" className={styles.visit}>
+            Visit site <span aria-hidden="true">↗</span>
+            <span className="sr-only">, {project.title} (opens in a new tab)</span>
+          </a>
+        </noscript>
       </div>
     </article>
   );

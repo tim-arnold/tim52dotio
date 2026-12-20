@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import WorkCarousel from '@/components/WorkCarousel';
 import { modalScreenshotUrl } from '@/components/ProjectModal';
@@ -51,7 +52,8 @@ beforeAll(() => {
   HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
     if (!this.hasAttribute('open')) return;
     this.removeAttribute('open');
-    this.dispatchEvent(new Event('close'));
+    // Like browsers, the close event is queued, not fired synchronously.
+    setTimeout(() => this.dispatchEvent(new Event('close')), 0);
   };
 });
 
@@ -181,6 +183,28 @@ describe('ProjectModal, opened from a card', () => {
     return { card, dialog: screen.getByRole('dialog', { name: `Project ${n}` }) };
   };
 
+  it('stays open under StrictMode, whose effect double-run must not close it', async () => {
+    render(
+      <StrictMode>
+        <WorkCarousel projects={projects} />
+      </StrictMode>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Project 2' }));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    const dialog = screen.getByRole('dialog', { name: 'Project 2' });
+    expect(dialog).toHaveAttribute('open');
+    expect(document.documentElement).toHaveClass('modal-open');
+  });
+
+  it('stays open when the carousel re-renders while the dialog is open', async () => {
+    render(<WorkCarousel projects={projects} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Project 2' }));
+    act(() => scrollTrackTo(SLIDE_STEP));
+    act(() => resizeObservers.forEach((ro) => ro.trigger()));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(screen.getByRole('dialog', { name: 'Project 2' })).toHaveAttribute('open');
+  });
+
   it('opens a modal dialog with the full description, all tech, and the visit link', () => {
     const { dialog } = open();
     expect(dialog.tagName).toBe('DIALOG');
@@ -203,22 +227,22 @@ describe('ProjectModal, opened from a card', () => {
     expect(document.documentElement).toHaveClass('modal-open');
   });
 
-  it('closes with the Close button and returns focus to the card', () => {
+  it('closes with the Close button and returns focus to the card', async () => {
     const { card, dialog } = open();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(card).toHaveFocus();
     expect(document.documentElement).not.toHaveClass('modal-open');
   });
 
-  it('closes on Escape and returns focus to the card', () => {
+  it('closes on Escape and returns focus to the card', async () => {
     const { card, dialog } = open(3);
     fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(card).toHaveFocus();
   });
 
-  it('closes on a backdrop click but not a click inside the content', () => {
+  it('closes on a backdrop click but not a click inside the content', async () => {
     const { card, dialog } = open();
     const description = within(dialog).getByText(projects[1].description);
     fireEvent.pointerDown(description);
@@ -226,7 +250,7 @@ describe('ProjectModal, opened from a card', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.pointerDown(dialog);
     fireEvent.click(dialog);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(card).toHaveFocus();
   });
 

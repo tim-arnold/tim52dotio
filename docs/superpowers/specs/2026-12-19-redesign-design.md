@@ -89,16 +89,23 @@ A reusable engine that draws a line diagram on the plan-paper grid as the user s
 
 - `drawing`: data only. An array of routes, each `{ points: [col, row][], window: [start, end] }` with `window` in 0–1 timeline units. Helpers `rect()` and `line()` build routes.
 - `side`: `"left" | "right"`, which side of the section the drawing occupies.
-- `loadStep`: fraction of the timeline that plays once on page load (hero `0.22`, sections `0`).
-- `staticBelow`: viewport width below which the drawing stays static and inline (hero `1000`, where it may sit partly under the copy until about 1300px; sections default `1024`, where `.split` stacks). CSS static breakpoints match these numbers.
+- `loadStep`: fraction of the timeline that plays once on page load (hero `0.22`, /portfolio header `0.75`, sections `0`).
+- `staticBelow`: viewport width below which the drawing stays static and inline. The hero and the /portfolio header use `1000`; from 1000px to about 1300px the hero drawing may sit partly under the hero copy, which renders above it. Section drawings default to `1024`, where `.split` stacks. CSS static breakpoints match these numbers, each with a comment naming its `staticBelow`.
+- `fadeLead`: optional, in px (default `0`). Moves the drawing's whole fade-out window earlier by that much scroll. The services drawing uses six cells (168px) so it clears before the Selected work drawing arrives. Drafting still finishes, and holds, before the earlier fade.
 
 ### Files
 
 ```
 src/components/draft/
-  Draft.tsx          # client component: SVG render, fixed-stage wiring, cleanup
-  geometry.ts        # pure math: points → segments, length, pointAt(distance), window mapping, snap, stage timing
+  Draft.tsx          # client component: SVG render, fixed-stage wiring, smoothing, cleanup
+  GridPulses.tsx     # client component: scroll-linked grid pulses behind the /portfolio cards
+  geometry.ts        # pure math: points → segments, length, pointAt(distance), window mapping, snap,
+                     #   stage timing, drafting smoothing (approach)
+  pulses.ts          # pure math: seeded pulse generation and per-scroll pulse frames
+  pending.ts         # the draft-pending class and revealDrafts()
+  dom.ts             # docTop(), a transform-free document offset
   drawings/
+    abstract.ts      # seeded abstract plan marks for the /portfolio header (mulberry32)
     hero.ts          # webpage wireframe
     services.ts      # strategy → build → audit → support flow
     work.ts          # three offset browser frames
@@ -112,9 +119,12 @@ src/components/draft/
 - **Fixed stage.** Each `Draft` keeps an in-flow placeholder the size of the drawing, so layout is unchanged. When motion is allowed and the viewport is at least `staticBelow` wide, the SVG is portaled to `<body>` (so a transformed ancestor, such as a revealing section, cannot break `position: fixed`) and shown fixed in the viewport behind content. Horizontally it sits at the placeholder's left edge; vertically it sits where the placeholder lands once its section reaches the header. Both are snapped to whole 28px cells, so drawing lines sit on grid lines at every width. Every section has the same top padding, so the drawings share one stage line. Positions are recomputed on resize and when the page's size changes.
 - Drawings never move relative to the grid while scrolling. They appear, draft, hold, and fade out in place. Opacity and drafting are scroll-linked, so scrolling up reverses them.
 - Lines draw via `stroke-dashoffset`; each diamond sits at the drawn length's endpoint and parks there when its route completes.
-- **Hero timing:** frame drafts on load (first 22% of the timeline over ~1.4s, ease-out, via GSAP); the remainder completes as the hero scrolls, by the time it is about halfway gone or the next content block reaches the drawing, whichever comes first.
+- **Hold before fading.** Every drawing finishes drafting and then holds, fully drawn and fully opaque, before it fades. Section drawings hold for at least six cells or 20% of the viewport height, whichever is larger. The hero holds for four cells (112px), which gives its interior more scroll to draft in. When space is short, the hold shrinks to at most half the distance to the fade; the fade itself is never delayed.
+- **Hero timing:** frame drafts on load (first 22% of the timeline over ~1.4s, ease-out, via GSAP); the remainder completes as the hero scrolls, by the time it is about halfway gone or 112px of scroll before the next content block reaches the drawing, whichever comes first. In a short block, such as the /portfolio header, where the next content reaches the stage before scroll drafting would start, drafting completes the moment the fade begins.
 - **Section timing:** a section drawing fades in and starts drafting as its section's top crosses the stage (from the stage's bottom edge to its top edge). Drafting finishes when the section top reaches the header, or one stage height above the stage top if that comes first, and always before the drawing starts fading out.
 - **Fade out:** each drawing except the last one on the page fades out as the next content block after its row (for example, the about section after the hero, or the project cards after the Selected work row) crosses the stage. The incoming drawing fades in over the following section's arrival, so adjacent drawings crossfade. The last drawing (contact) holds once finished.
+- **Smoothing.** The drafting progress shown on screen eases toward the scroll position (an exponential approach with a 0.8s time constant and a small minimum speed), so a fast scroll plays out at a readable pace instead of snapping. It always settles exactly on the scroll position, rewinds the same way, and runs on requestAnimationFrame only while catching up. Opacity is not smoothed, so fades never lag. Drafting snaps to the scroll position on mount and after layout changes, and snaps to finished once a fade begins, so a fading drawing is never incomplete.
+- **Load reveal.** A small inline script in the root layout's `<head>` adds `draft-pending` to `<html>` before first paint, only when motion is allowed. While it is present, CSS hides inline drawings that will be staged at the current width, so the finished server-rendered drawing does not flash before it rewinds. Each `Draft` removes the class when it settles, before the first client paint, and so does the GSAP-failure path. The script also sets a one-time 3-second fallback that removes the class if the app JavaScript never runs. No-JS and reduced-motion visitors never get the class.
 - Section drawings are smaller than the hero's and alternate sides so they don't feel repetitive.
 
 ### Hero drawing (approved)
@@ -142,12 +152,25 @@ Shapes are fixed by concept; exact coordinates are finalized during implementati
 - **Ask about working with me:** two speech-bubble outlines.
 - **Contact:** an envelope.
 
+### /portfolio header drawing
+
+Abstract plan marks, not a recognizable object: 18 by 8 cells, six to eight rects and orthogonal polylines from a seeded generator (`mulberry32`, `ABSTRACT_SEED = 52`), so the server and every visitor get the identical drawing. It is right-anchored in the page header like the hero's and staged the same way, with `loadStep` 0.75, so most of it drafts on load. It fades as the card grid reaches it. From 1000px up, the header is at least 12 cells tall so the cards start below the drawing at rest, the intro wraps before it, and from 1000px to 1199px the title is set at 5vw.
+
+### Grid pulses (/portfolio)
+
+Lines on the fixed grid in the side margins beside the card grid, like small charges of electricity behind the cards. Scroll-linked only; nothing runs on a timer.
+
+- **Shape.** Each pulse is one orthogonal polyline on whole cells: two or three runs up or down a side margin with one- or two-cell hops across between them, and occasionally a brief run of a few cells in behind the cards. Pulses alternate between the left and right margins, measured from the card grid's edges and snapped to cells. At 1440px, at least 70% of their length runs up and down inside the margins.
+- **Timing.** About one pulse per 180px of the card grid's scroll range, seeded (`PULSE_SEED = 52`) and regenerated deterministically when the viewport changes. Each owns a scroll window three steps long, so about three overlap at once and never more than four, with staggered starts. Over its window a pulse drafts with its marker leading, holds, then fades to nothing; scrolling back rewinds it.
+- **Look.** One stroke at 45% `--accent` opacity and 1.25px, plus a 6px diamond styled like the drawings' markers. No glow or blur. The layer is fixed, `aria-hidden`, `pointer-events: none`, and behind content. Project cards have an opaque background (`#221f1e`, the same 2% white tint over `--bg`), so pulses and drawings stay behind them.
+- **Off** under reduced motion and below 1000px, with no static version. The server renders nothing.
+
 ### Fallbacks
 
 - **Server-rendered output is the finished drawing.** JavaScript only rewinds and animates it, so no-JS and failed-JS states are correct by default.
 - **Reduced motion:** finished drawing inline, no fixed stage, no fades, no drafting. The fixed grid stays; it is static.
 - **Below `staticBelow`:** finished drawing rendered static and faint inline below the section copy; never animates behind text.
-- If GSAP fails to load, the hero falls back to the finished inline drawing.
+- If GSAP fails to load, the hero falls back to the finished inline drawing and removes `draft-pending`.
 - SVG is `aria-hidden="true"` with no focusable content.
 
 ---

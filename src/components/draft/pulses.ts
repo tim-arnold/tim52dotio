@@ -55,10 +55,13 @@ export function generatePulses(seed: number, { cols, rows, rangeStart, rangeEnd,
   // Steps sized so the last window, with its jitter, still ends inside the range.
   const step = range / (count - 1 + WINDOW_STEPS + JITTER);
 
-  // Side margins, at least one cell wide so a hop has somewhere to go.
+  // Points stay one cell in from the viewport edges so markers are never cut off: columns 1 to cols - 1.
+  const minCol = 1;
+  const maxCol = cols - 1;
+  // Side margins, at least one cell wide so a start has somewhere to sit.
   const [contentLeft, contentRight] = content ?? [2, cols - 2];
-  const leftMargin: [number, number] = [0, Math.max(1, Math.min(contentLeft, cols))];
-  const rightMargin: [number, number] = [Math.min(cols - 1, Math.max(0, contentRight)), cols];
+  const leftMargin: [number, number] = [minCol, Math.max(minCol + 1, Math.min(contentLeft, maxCol))];
+  const rightMargin: [number, number] = [Math.min(maxCol - 1, Math.max(minCol, contentRight)), maxCol];
   const bottomRow = rows - 1;
 
   const pulses: Pulse[] = [];
@@ -96,7 +99,7 @@ export function generatePulses(seed: number, { cols, rows, rangeStart, rangeEnd,
         let length = int(3, 7);
         let dir = random() < INWARD_CHANCE ? inward : -inward;
         // Room toward the page edge; a shorter run there if needed, or inward if there's no room for 3.
-        const room = (d: number) => (d > 0 ? cols - c : c);
+        const room = (d: number) => (d > 0 ? maxCol - c : c - minCol);
         if (room(dir) < 3) dir = -dir;
         length = Math.min(length, room(dir));
         c += dir * length;

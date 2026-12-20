@@ -103,6 +103,20 @@ describe('grid pulses', () => {
     expect(starts.some((c) => c >= layout.content[1])).toBe(true);
   });
 
+  it('keeps every point at least one cell in from the viewport edges, so markers are never cut off', () => {
+    const narrow = { ...layout, content: [1, 49] as const };
+    for (const l of [layout, narrow]) {
+      for (const seed of SHARE_SEEDS) {
+        for (const { points } of generatePulses(seed, l)) {
+          for (const [c] of points) {
+            expect(c).toBeGreaterThanOrEqual(1);
+            expect(c).toBeLessThanOrEqual(l.cols - 1);
+          }
+        }
+      }
+    }
+  });
+
   it('still works with very narrow margins', () => {
     const narrow = { ...layout, content: [1, 49] as const };
     const pulses = generatePulses(7, narrow);

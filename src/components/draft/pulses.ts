@@ -1,14 +1,17 @@
 import { type GridPoint, type RouteFrame, routeFrame } from './geometry';
 import { mulberry32 } from './drawings/abstract';
 
-/* Grid pulses: lines that run up and down the fixed viewport grid in the side margins beside the
-   /portfolio cards, with short hops across and an occasional brief run in behind the cards. Each owns a
+/* Grid pulses: lines on the fixed viewport grid that start up or down a side margin beside the /portfolio
+   cards, then run across (often in behind the cards) and up or down again. Each owns a
    window of page scroll: it drafts with its marker leading, holds briefly, then fades out. A few overlap at
    once. Entirely scroll-linked; nothing runs on a timer. */
 
 export const PULSE_SEED = 52;
-/** About one pulse per this many px of the card grid's scroll range. */
-export const PULSE_SPACING = 180;
+/**
+ * About one pulse per this many px of the card grid's scroll range. Windows are a fixed number of steps
+ * long, so this also sets how much scroll each pulse takes to draft (180px slowed by 15%).
+ */
+export const PULSE_SPACING = 207;
 
 // Shares of a pulse's window: draft, then hold, then fade over the rest.
 const DRAFT_END = 0.45;
@@ -19,8 +22,10 @@ const WINDOW_STEPS = 3;
 const JITTER = 0.5;
 // Keep pulses below the sticky header (about 2.4 cells).
 const TOP_ROW = 3;
-// Share of pulses that end with a brief run in behind the cards.
-const CROSSING_CHANCE = 0.3;
+// Chance an across run heads in behind the cards rather than back toward the page edge.
+const INWARD_CHANCE = 0.4;
+// Chance of a fourth segment (a second run across).
+const FOURTH_SEGMENT_CHANCE = 0.3;
 
 export interface PulseLayout {
   /** Whole grid cells in the viewport. */
@@ -61,39 +66,39 @@ export function generatePulses(seed: number, { cols, rows, rangeStart, rangeEnd,
     // Alternate sides, with a random first side.
     const left = (i + (random() < 0.5 ? 0 : 1)) % 2 === 0;
     const [lo, hi] = left ? leftMargin : rightMargin;
+    const inward = left ? 1 : -1;
 
-    let c = int(lo, hi);
+    // Start toward the margin's inner edge when it's wide enough, so a run back toward the page edge fits.
+    let c = int(hi - lo >= 3 ? lo + 3 : lo, hi);
     let r = int(TOP_ROW, bottomRow);
     const points: GridPoint[] = [[c, r]];
     let down = r < (TOP_ROW + bottomRow) / 2;
-    const runs = int(2, 3);
-    for (let run = 0; run < runs; run++) {
-      // Up or down 3 to 8 cells, turning back at the top or bottom edge.
-      const length = int(3, 8);
-      let next = down ? r + length : r - length;
-      if (next > bottomRow || next < TOP_ROW) {
-        down = !down;
-        next = down ? Math.min(bottomRow, r + length) : Math.max(TOP_ROW, r - length);
-      }
-      if (next !== r) {
-        r = next;
-        points.push([c, r]);
-      }
-      if (run < runs - 1) {
-        // A short hop across, one or two cells, staying in the margin.
-        const hop = int(1, 2) * (random() < 0.5 ? -1 : 1);
-        const to = Math.min(hi, Math.max(lo, c + hop >= lo && c + hop <= hi ? c + hop : c - hop));
-        if (to !== c) {
-          c = to;
-          points.push([c, r]);
+
+    // Up or down, across, up or down, and sometimes across again.
+    const segmentCount = random() < FOURTH_SEGMENT_CHANCE ? 4 : 3;
+    for (let seg = 0; seg < segmentCount; seg++) {
+      if (seg % 2 === 0) {
+        // Up or down, turning back at the top or bottom edge: 4 to 8 cells in a margin, and a briefer
+        // 2 to 4 behind the cards.
+        const inMargin = c <= contentLeft || c >= contentRight;
+        const length = inMargin ? int(4, 8) : int(2, 4);
+        let next = down ? r + length : r - length;
+        if (next > bottomRow || next < TOP_ROW) {
+          down = !down;
+          next = down ? Math.min(bottomRow, r + length) : Math.max(TOP_ROW, r - length);
         }
+        r = next;
+      } else {
+        // Across 3 to 7 cells: in behind the cards, or back toward the page edge when there's room.
+        let length = int(3, 7);
+        let dir = random() < INWARD_CHANCE ? inward : -inward;
+        // Room toward the page edge; a shorter run there if needed, or inward if there's no room for 3.
+        const room = (d: number) => (d > 0 ? cols - c : c);
+        if (room(dir) < 3) dir = -dir;
+        length = Math.min(length, room(dir));
+        c += dir * length;
       }
-    }
-    if (random() < CROSSING_CHANCE) {
-      // Occasionally a brief run in behind the cards, 2 to 4 cells past their edge.
-      const past = int(2, 4);
-      const to = left ? Math.min(cols, contentLeft + past) : Math.max(0, contentRight - past);
-      if (to !== c) points.push([to, r]);
+      points.push([c, r]);
     }
 
     const start = rangeStart + (i + random() * JITTER) * step;

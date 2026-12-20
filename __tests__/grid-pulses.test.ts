@@ -18,9 +18,8 @@ describe('grid pulses', () => {
     expect(generatePulses(8, layout)).not.toEqual(generatePulses(7, layout));
   });
 
-  it('makes about one pulse per 150 to 200px of scroll range', () => {
-    expect(PULSE_SPACING).toBeGreaterThanOrEqual(150);
-    expect(PULSE_SPACING).toBeLessThanOrEqual(200);
+  it('makes about one pulse per 207px of scroll range (180px slowed by 15%)', () => {
+    expect(PULSE_SPACING).toBe(207);
     expect(generatePulses(7, layout)).toHaveLength(Math.round(2346 / PULSE_SPACING));
     expect(generatePulses(7, { ...layout, rangeEnd: 503 })).toHaveLength(1);
     expect(generatePulses(7, { ...layout, rangeEnd: 403 })).toHaveLength(0);
@@ -48,11 +47,32 @@ describe('grid pulses', () => {
     }
   });
 
-  it.each(SEEDS)('seed %i: at least 70%% of the length runs up or down inside the side margins', (seed) => {
+  it.each(SEEDS)('seed %i: 45 to 65%% of the length runs up or down inside the side margins', (seed) => {
     const all = generatePulses(seed, layout).flatMap(segments);
     const total = all.reduce((sum, s) => sum + s.length, 0);
     const vertical = all.filter((s) => s.vertical && inMargin(s.col)).reduce((sum, s) => sum + s.length, 0);
-    expect(vertical / total).toBeGreaterThanOrEqual(0.7);
+    expect(vertical / total).toBeGreaterThanOrEqual(0.45);
+    expect(vertical / total).toBeLessThanOrEqual(0.65);
+  });
+
+  it.each(SEEDS)('seed %i: across runs of 3 to 7 cells, at most 4 segments, alternating direction', (seed) => {
+    for (const pulse of generatePulses(seed, layout)) {
+      const segs = segments(pulse);
+      expect(segs.length).toBeGreaterThanOrEqual(2);
+      expect(segs.length).toBeLessThanOrEqual(4);
+      segs.forEach((s, i) => expect(s.vertical).toBe(i % 2 === 0));
+      for (const s of segs.filter((x) => !x.vertical)) {
+        expect(s.length).toBeGreaterThanOrEqual(3);
+        expect(s.length).toBeLessThanOrEqual(7);
+      }
+    }
+  });
+
+  it('sends some pulses in behind the cards', () => {
+    const behind = SEEDS.flatMap((seed) => generatePulses(seed, layout)).filter(({ points }) =>
+      points.some(([c]) => c > layout.content[0] && c < layout.content[1]),
+    );
+    expect(behind.length).toBeGreaterThan(0);
   });
 
   it('uses both side margins', () => {
@@ -61,18 +81,15 @@ describe('grid pulses', () => {
     expect(starts.some((c) => c >= layout.content[1])).toBe(true);
   });
 
-  it('crosses behind the cards only occasionally and briefly', () => {
-    const crossings = SEEDS.flatMap((seed) =>
-      generatePulses(seed, layout).flatMap((p) => segments(p).filter((s) => !s.vertical && s.length > 0)),
-    ).filter((s) => s.length > layout.content[0] + 1);
-    for (const s of crossings) expect(s.length).toBeLessThanOrEqual(layout.content[0] + 5);
-  });
-
   it('still works with very narrow margins', () => {
     const narrow = { ...layout, content: [1, 49] as const };
     const pulses = generatePulses(7, narrow);
     expect(pulses.length).toBeGreaterThan(0);
-    for (const { points } of pulses) for (const [c] of points) expect(c >= 0 && c <= narrow.cols).toBe(true);
+    for (const pulse of pulses) {
+      expect(pulse.points.length).toBeGreaterThanOrEqual(3);
+      for (const s of segments(pulse)) expect(s.length).toBeGreaterThan(0);
+      for (const [c] of pulse.points) expect(c >= 0 && c <= narrow.cols).toBe(true);
+    }
   });
 
   it('gives windows inside the range, staggered, with 3 to 4 visible at once through the middle', () => {

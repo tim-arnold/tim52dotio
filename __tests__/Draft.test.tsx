@@ -70,6 +70,19 @@ describe('Draft', () => {
     expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 1023px)');
   });
 
+  it('stays finished and inline on wide screens when stage is false, and still reveals', async () => {
+    document.documentElement.classList.add('draft-pending');
+    const { container } = render(
+      <section>
+        <Draft drawing={servicesDrawing} stage={false} />
+      </section>,
+    );
+    await flush();
+    expect(container.querySelector('[data-draft-root] svg[data-draft]')).not.toBeNull();
+    expect(offsets().every((o) => o === '')).toBe(true);
+    expect(document.documentElement.classList.contains('draft-pending')).toBe(false);
+  });
+
   it('moves the drawing onto the fixed stage, snapped to the grid, keeping an empty placeholder', async () => {
     const { container } = render(
       <section>

@@ -145,81 +145,96 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     await expect(page.locator('html')).not.toHaveClass(/draft-pending/);
   });
 
-  test('/services stages its header boxes and grows a margin chain through the rows at 1440', async ({ page }) => {
+  test('/services stages its header boxes, un-draws box 1 as the rows arrive, and grows a margin chain at 1440', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/services');
-    // The header boxes and the contact drawing are staged.
-    await expect(page.locator('body > svg[data-draft]')).toHaveCount(2);
-    await expect(page.locator('body > svg[data-draft]').first()).toHaveCSS('position', 'fixed');
-    const chain = page.locator('svg[data-service-chain]');
-    await expect(chain).toHaveCount(1);
-    await expect(chain).toHaveCSS('position', 'fixed');
+    const diagram = page.locator('svg[data-services-diagram]');
+    await expect(diagram).toHaveCount(1);
+    await expect(diagram).toHaveCSS('position', 'fixed');
+    // The inline header drawing is hidden while the diagram stages it; contact is the only staged Draft.
+    await expect(page.locator('#services-intro svg[data-draft]')).toBeHidden();
+    await expect(page.locator('body > svg[data-draft]')).toHaveCount(1);
 
-    // Share of the chain's stroke length drawn, once smoothing settles.
-    const drawn = async (y: number) => {
+    // Share of each part's stroke length drawn, once smoothing settles.
+    const settle = async (y: number) => {
       await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
-      let previous = -1;
+      let previous = '';
       for (let i = 0; i < 40; i++) {
         await page.waitForTimeout(150);
-        const value = await chain.evaluate((svg) => {
-          const paths = Array.from(svg.querySelectorAll('path'));
-          const total = paths.reduce((sum, p) => sum + Number(p.style.strokeDasharray), 0);
-          const left = paths.reduce((sum, p) => sum + Number(p.style.strokeDashoffset), 0);
-          return 1 - left / total;
+        const value = await diagram.evaluate((svg) => {
+          const share = (selector: string) => {
+            const paths = Array.from(svg.querySelectorAll<SVGPathElement>(selector));
+            return paths.map((p) => {
+              const parts = p.style.strokeDasharray.split(/[ ,]+/).map(Number);
+              const total = parts.length > 1 ? parts[3] : parts[0];
+              const drawn = parts.length > 1 ? parts[2] : total - Number(p.style.strokeDashoffset);
+              return Math.round((drawn / total) * 100) / 100;
+            });
+          };
+          return JSON.stringify({ header: share('g[data-part="header"] path'), chain: share('g[data-part="chain"] path') });
         });
-        if (value === previous) return value;
+        if (value === previous) return JSON.parse(value) as { header: number[]; chain: number[] };
         previous = value;
       }
-      return previous;
+      return JSON.parse(previous) as { header: number[]; chain: number[] };
     };
+    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
     const rowsTop = await page.evaluate(
       () => document.getElementById('service-rows')!.getBoundingClientRect().top + window.scrollY,
     );
-    const early = await drawn(rowsTop - 600);
-    const middle = await drawn(rowsTop + 300);
-    const late = await drawn(rowsTop + 900);
-    expect(early).toBeLessThan(middle);
-    expect(middle).toBeLessThan(late);
-    // Scrolling back rewinds.
-    expect(await drawn(rowsTop - 600)).toBeCloseTo(early, 2);
-    // Never over the rows: every chain box is right of the rows' content.
+
+    // Before the rows reach the drawing: box 1 and the connector are fully drawn.
+    const before = await settle(150);
+    expect(before.header.slice(0, 2)).toEqual([1, 1]);
+    // Once the first row's text has reached the drawing: box 1 and the connector have un-drawn.
+    const after = await settle(rowsTop - 200);
+    expect(after.header.slice(0, 2)).toEqual([0, 0]);
+    // The chain grows through the rows.
+    const middle = await settle(rowsTop + 300);
+    const late = await settle(rowsTop + 900);
+    expect(sum(middle.chain)).toBeGreaterThan(sum(after.chain));
+    expect(sum(late.chain)).toBeGreaterThan(sum(middle.chain));
+    // Scrolling back up redraws box 1.
+    expect((await settle(150)).header.slice(0, 2)).toEqual([1, 1]);
+    // Nothing visible sits over the rows' text.
     const overlap = await page.evaluate(() => {
-      const rows = document.getElementById('service-rows')!.firstElementChild!.getBoundingClientRect();
-      return Array.from(document.querySelectorAll('svg[data-service-chain] path')).some(
-        (p) => p.getBoundingClientRect().left < rows.right,
+      const first = document.getElementById('service-rows')!.firstElementChild!.getBoundingClientRect();
+      return Array.from(document.querySelectorAll<SVGPathElement>('svg[data-services-diagram] g[data-part="chain"] path')).some(
+        (p) => p.getBoundingClientRect().left < first.right,
       );
     });
     expect(overlap).toBe(false);
   });
 
-  test('/services chain fades out as the contact section arrives', async ({ page }) => {
+  test('/services diagram clears out as the contact section arrives', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/services');
-    const chain = page.locator('svg[data-service-chain]');
-    await expect(chain).toHaveCount(1);
+    const diagram = page.locator('svg[data-services-diagram]');
+    await expect(diagram).toHaveCount(1);
     await page.evaluate(() => {
       const rows = document.getElementById('service-rows')!;
       window.scrollTo({ top: rows.getBoundingClientRect().top + window.scrollY + rows.offsetHeight / 2, behavior: 'instant' });
     });
-    await expect.poll(() => chain.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
+    await expect.poll(() => diagram.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
     await page.evaluate(() => {
       const contact = document.getElementById('contact')!;
       window.scrollTo({ top: contact.getBoundingClientRect().top + window.scrollY - 60, behavior: 'instant' });
     });
-    await expect.poll(() => chain.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(0.05);
+    await expect.poll(() => diagram.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(0.05);
   });
 
-  test('/services has no chain at 375 or under reduced motion', async ({ page }) => {
+  test('/services has no diagram at 375 or under reduced motion, and shows the inline header drawing', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/services');
     await page.waitForTimeout(300);
-    await expect(page.locator('svg[data-service-chain]')).toHaveCount(0);
+    await expect(page.locator('svg[data-services-diagram]')).toHaveCount(0);
+    await expect(page.locator('#services-intro svg[data-draft]')).toBeVisible();
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/services');
     await page.waitForTimeout(300);
-    await expect(page.locator('svg[data-service-chain]')).toHaveCount(0);
+    await expect(page.locator('svg[data-services-diagram]')).toHaveCount(0);
     await expect(page.locator('#services-intro svg[data-draft]')).toBeVisible();
   });
 

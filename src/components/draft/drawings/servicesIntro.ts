@@ -1,7 +1,7 @@
 import { type Drawing, rect } from '../geometry';
 
 // The /services header: two flow-chart boxes in the home services drawing's style, joined by a connector.
-// The margin chain (ServiceChain) continues from the bottom of the second box.
+// ServicesDiagram stages it and continues the margin chain from the bottom of the second box.
 export const servicesIntroDrawing: Drawing = {
   cols: 15,
   rows: 6,

@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import ServiceChain from '@/components/draft/ServiceChain';
+import ServicesDiagram from '@/components/draft/ServicesDiagram';
 
 function setMedia({ reduce = false, wide = true } = {}) {
   window.matchMedia = jest.fn().mockImplementation((query: string) => ({
@@ -27,15 +27,15 @@ function mount() {
           <article key={i} />
         ))}
       </section>
-      <ServiceChain introId="services-intro" rowsId="service-rows" />
+      <ServicesDiagram introId="services-intro" rowsId="service-rows" />
     </>,
   );
   return utils;
 }
 
-const layer = () => document.querySelector('svg[data-service-chain]');
+const layer = () => document.querySelector('svg[data-services-diagram]');
 
-describe('ServiceChain', () => {
+describe('ServicesDiagram', () => {
   beforeEach(() => {
     Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1425 });
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
@@ -47,23 +47,27 @@ describe('ServiceChain', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('renders nothing on the server', () => {
-    expect(renderToStaticMarkup(<ServiceChain introId="services-intro" rowsId="service-rows" />)).toBe('');
+    expect(renderToStaticMarkup(<ServicesDiagram introId="services-intro" rowsId="service-rows" />)).toBe('');
   });
 
-  it('renders a fixed, decorative chain with a connector and a box per row on wide screens', () => {
+  it('stages the header boxes and a chain (a connector and a box per row) in one fixed, decorative layer', () => {
     setMedia();
     mount();
     const svg = layer();
     expect(svg).not.toBeNull();
     expect(svg).toHaveAttribute('aria-hidden', 'true');
     expect(svg!.parentElement).toBe(document.body);
-    expect(svg!.querySelectorAll('path')).toHaveLength(14);
+    expect(svg!.querySelectorAll('g[data-part="header"] path')).toHaveLength(3);
+    expect(svg!.querySelectorAll('g[data-part="chain"] path')).toHaveLength(14);
+    // While staged, the inline header drawing is hidden.
+    expect(document.getElementById('services-intro')).toHaveAttribute('data-diagram', 'on');
   });
 
-  it('renders nothing under reduced motion', () => {
+  it('renders nothing under reduced motion, leaving the inline header drawing visible', () => {
     setMedia({ reduce: true });
     mount();
     expect(layer()).toBeNull();
+    expect(document.getElementById('services-intro')).not.toHaveAttribute('data-diagram');
   });
 
   it('renders nothing below 1000px', () => {
@@ -73,12 +77,13 @@ describe('ServiceChain', () => {
     expect(window.matchMedia).toHaveBeenCalledWith('(min-width: 1000px)');
   });
 
-  it('renders nothing when the right margin is too narrow', () => {
+  it('stages only the header boxes when the right margin is too narrow for a chain', () => {
     setMedia();
     jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       return { left: 949, right: this.tagName === 'ARTICLE' ? 1360 : 1049, top: 0, bottom: 0 } as DOMRect;
     });
     mount();
-    expect(layer()).toBeNull();
+    expect(layer()!.querySelectorAll('g[data-part="header"] path')).toHaveLength(3);
+    expect(layer()!.querySelectorAll('g[data-part="chain"] path')).toHaveLength(0);
   });
 });

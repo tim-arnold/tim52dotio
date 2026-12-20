@@ -1,6 +1,6 @@
 import Draft from '@/components/draft/Draft';
 import { SERVICES_INTRO_LOAD_STEP, servicesIntroDrawing } from '@/components/draft/drawings';
-import ServiceChain from '@/components/draft/ServiceChain';
+import ServicesDiagram from '@/components/draft/ServicesDiagram';
 import ServiceRow from '@/components/ServiceRow';
 import { getServiceCards } from '@/lib/sanity.queries';
 import styles from './services.module.scss';
@@ -25,6 +25,7 @@ export default async function ServicesPage() {
             loadStep={SERVICES_INTRO_LOAD_STEP}
             side="right"
             staticBelow={1000}
+            stage={false}
             className={styles.headerDraft}
           />
         </div>
@@ -38,8 +39,8 @@ export default async function ServicesPage() {
         </section>
       )}
       {services.length > 0 && (
-        // From the header's second box, a chain of small boxes drafts down the right margin, one per row.
-        <ServiceChain introId="services-intro" rowsId="service-rows" />
+        // Stages the header boxes and drafts a chain of small boxes down the right margin, one per row.
+        <ServicesDiagram introId="services-intro" rowsId="service-rows" />
       )}
     </main>
   );

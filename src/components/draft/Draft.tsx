@@ -25,6 +25,11 @@ interface DraftProps {
   staticBelow?: number;
   /** Starts this drawing's fade-out this many px of scroll earlier (the whole fade window shifts). */
   fadeLead?: number;
+  /**
+   * Set false to keep the drawing inline and finished at every width (the server markup). /services does
+   * this for its header and stages the drawing itself, in ServicesDiagram.
+   */
+  stage?: boolean;
   className?: string;
 }
 
@@ -72,6 +77,7 @@ export default function Draft({
   loadStep = 0,
   staticBelow = 1024,
   fadeLead = 0,
+  stage = true,
   className,
 }: DraftProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -93,7 +99,7 @@ export default function Draft({
   useLayoutEffect(() => {
     const reduce = window.matchMedia(REDUCE);
     const narrow = window.matchMedia(narrowQuery(staticBelow));
-    const update = () => setStaged(!reduce.matches && !narrow.matches);
+    const update = () => setStaged(stage && !reduce.matches && !narrow.matches);
     update();
     // Staged or not, this drawing has settled before paint (layout effect), so stop hiding inline drawings.
     revealDrafts();
@@ -103,7 +109,7 @@ export default function Draft({
       reduce.removeEventListener?.('change', update);
       narrow.removeEventListener?.('change', update);
     };
-  }, [staticBelow]);
+  }, [staticBelow, stage]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;

@@ -53,7 +53,8 @@ export interface ServiceCard {
 }
 
 export async function getServiceCards(): Promise<ServiceCard[]> {
-  const query = `*[_type == "serviceCard" && published == true] | order(order asc) {
+  // Every serviceCard shows; drafts are excluded because the read token would otherwise return them.
+  const query = `*[_type == "serviceCard" && !(_id in path("drafts.**"))] | order(order asc) {
     _id,
     title,
     slug,

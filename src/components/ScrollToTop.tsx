@@ -31,23 +31,35 @@ import { usePathname } from 'next/navigation';
  *   - same-page hash links (e.g. "#contact"): the pathname doesn't change, so this never runs.
  *   - cross-page links with a hash (e.g. "/services#consulting"): Next scrolls to that element itself.
  *   - a real scroll/key/touch from the person before the corrective frame cancels it, so this never
- *     fights someone who starts scrolling right after the page changes.
- * Back/forward navigation is detected via a `popstate` listener and left entirely to the browser's
- * native scroll restoration. This is a heuristic: it assumes our `popstate` listener (registered once,
- * on mount) fires before the pathname-change effect below for the same navigation, which holds in
- * practice but isn't guaranteed by the DOM spec. Mounted high in the layout, before `{children}`, and
- * using a layout effect, so the first jump runs before any page content measures `window.scrollY`.
+ *     fights someone who starts scrolling right after the page changes. (Relies on the browser's
+ *     focus-driven scroll actually starting within our two-frame window; if it were ever delayed
+ *     past that, the corrective jump would fire too early and the drift would win. Confirmed empirically
+ *     that it doesn't take that long — see above — but it's a timing assumption, not a guarantee.)
+ * Back/forward navigation is left entirely to the browser's native scroll restoration. Detected via a
+ * `popstate` listener (registered once, on mount) that records `location.href` at the moment popstate
+ * fires. The pathname-change effect below then only treats the navigation as back/forward if the
+ * current `location.href` still matches what was recorded — not just "a popstate happened at some
+ * point". That guards against a stale flag: a same-page hash link (e.g. "#contact") doesn't change the
+ * pathname, so pressing Back afterwards fires popstate without ever running this effect (it only runs
+ * on pathname changes) to consume a plain boolean flag; a subsequent, unrelated real navigation would
+ * then wrongly read that leftover flag as "this is back/forward" and skip the top-jump. Comparing hrefs
+ * instead means a later, different navigation's href simply won't match the stale recorded one.
+ * Mounted high in the layout, before `{children}`, and using a layout effect, so the first jump runs
+ * before any page content measures `window.scrollY`. (The mobile nav menu's `html.menu-open` class is
+ * released in `Navigation.tsx` synchronously on link click, in the commit that follows the click,
+ * before the actual pathname change commits — so by the time this effect's jump runs, the menu is
+ * already closed and `overflow: hidden` already lifted; nothing here needs to wait on that.)
  */
 const CANCEL_EVENTS = ['wheel', 'touchstart', 'keydown'] as const;
 
 export default function ScrollToTop() {
   const pathname = usePathname();
   const isFirstRender = useRef(true);
-  const isPopState = useRef(false);
+  const popStateHref = useRef<string | null>(null);
 
   useEffect(() => {
     const onPopState = () => {
-      isPopState.current = true;
+      popStateHref.current = window.location.href;
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -59,8 +71,8 @@ export default function ScrollToTop() {
       return;
     }
 
-    const wasPopState = isPopState.current;
-    isPopState.current = false;
+    const wasPopState = popStateHref.current === window.location.href;
+    popStateHref.current = null;
     if (wasPopState) return;
     if (window.location.hash) return;
 

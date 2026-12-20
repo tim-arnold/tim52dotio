@@ -264,4 +264,22 @@ test.describe('every page navigation lands at the top of the new page', () => {
     await expect(hero).toHaveCSS('position', 'fixed');
     await expect.poll(() => hero.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.95);
   });
+
+  test('a popstate with no pathname change does not leave a stale flag that skips the next real nav', async ({ page }) => {
+    // Failing sequence: visit / -> click "Start a conversation" (#contact, no pathname change) ->
+    // browser Back (popstate fires, pathname still '/', so nothing consumes a naive flag) -> click nav
+    // "Work". Without the href-based popstate check, the leftover flag wrongly makes that last, entirely
+    // unrelated navigation look like a back/forward one and skips the top-jump.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.getByRole('link', { name: /Start a conversation/ }).click();
+    await page.waitForTimeout(300);
+    await page.goBack();
+    await page.waitForTimeout(300);
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Work' }).click();
+    await page.waitForURL('**/portfolio');
+    // Settled value, not an immediate read: this navigation's corrective jump (two rAFs after the
+    // initial one) needs a moment to land, same as the focus-driven drift it's correcting for.
+    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 1000 }).toBe(0);
+  });
 });

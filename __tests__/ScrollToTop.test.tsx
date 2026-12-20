@@ -60,6 +60,25 @@ describe('ScrollToTop', () => {
     expect(window.scrollTo).toHaveBeenNthCalledWith(2, { top: 0, left: 0, behavior: 'instant' });
   });
 
+  it('does not leave a stale popstate flag after a popstate with no pathname change, so the ' +
+    'next real navigation still forces the top (e.g. Back from a same-page #contact link, then a nav click)', () => {
+    const { rerender } = render(<ScrollToTop />);
+
+    // A same-page hash link (e.g. "#contact") doesn't change the pathname, so pushes /#contact without
+    // this component re-rendering. Pressing Back then fires popstate while the pathname (from Next's
+    // router) is still '/' — the pathname-watching effect below never reruns, so a stale flag set here
+    // must not survive to the next, unrelated navigation.
+    window.history.pushState({}, '', '/');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    // An ordinary nav click now changes the pathname for real.
+    window.history.pushState({}, '', '/portfolio');
+    pathname = '/portfolio';
+    rerender(<ScrollToTop />);
+
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
+  });
+
   it('skips the corrective jump if the person scrolls on their own first', async () => {
     const { rerender } = render(<ScrollToTop />);
     pathname = '/portfolio';

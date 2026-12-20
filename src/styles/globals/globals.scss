@@ -36,7 +36,8 @@ html {
   background: var(--bg);
 }
 
-html.menu-open {
+html.menu-open,
+html.modal-open {
   overflow: hidden;
 }
 

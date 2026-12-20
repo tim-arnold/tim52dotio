@@ -19,12 +19,13 @@ test('home JSON-LD names the current role', async ({ page }) => {
 });
 
 test('every image has alt text', async ({ page }) => {
-  for (const path of ['/', '/portfolio']) {
-    await page.goto(path);
-    for (const img of await page.locator('img').all()) {
-      await expect(img).toHaveAttribute('alt', /.*/);
-    }
+  await page.goto('/');
+  for (const img of await page.locator('img').all()) {
+    await expect(img).toHaveAttribute('alt', /.*/);
   }
+  // The project modal's screenshot carries real alt text from Sanity.
+  await page.getByRole('region', { name: 'Projects' }).getByRole('group').first().getByRole('button').click();
+  await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('alt', /.+/);
 });
 
 test('manifest is served with the new theme', async ({ page, request }) => {

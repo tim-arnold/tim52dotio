@@ -60,8 +60,7 @@
   }
 }
 
-// Grid pulses (GridPulses.tsx) and the /services diagram (ServicesDiagram.tsx): fixed layers behind page content.
-.pulses,
+// The /services diagram (ServicesDiagram.tsx): a fixed layer behind page content.
 .layer {
   position: fixed;
   inset: 0;
@@ -70,19 +69,4 @@
   height: 100%;
   overflow: visible;
   pointer-events: none;
-}
-
-.pulseStroke {
-  fill: none;
-  stroke: var(--accent);
-  stroke-opacity: 0.45;
-  stroke-width: 1.25;
-  stroke-linecap: square;
-}
-
-// Same style as the drawings' markers, a little smaller.
-.pulseMarker {
-  fill: var(--bg);
-  stroke: var(--accent);
-  stroke-width: 1.5;
 }

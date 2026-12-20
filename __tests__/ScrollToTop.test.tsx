@@ -18,7 +18,7 @@ describe('ScrollToTop', () => {
 
   it('jumps to the top instantly when the pathname changes', () => {
     const { rerender } = render(<ScrollToTop />);
-    pathname = '/portfolio';
+    pathname = '/services';
     rerender(<ScrollToTop />);
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
   });
@@ -34,7 +34,7 @@ describe('ScrollToTop', () => {
   it('does not force the top after a popstate (back/forward) navigation', () => {
     const { rerender } = render(<ScrollToTop />);
     window.dispatchEvent(new PopStateEvent('popstate'));
-    pathname = '/portfolio';
+    pathname = '/services';
     rerender(<ScrollToTop />);
     expect(window.scrollTo).not.toHaveBeenCalled();
   });
@@ -42,7 +42,7 @@ describe('ScrollToTop', () => {
   it('resumes forcing the top on the next ordinary navigation after a popstate', () => {
     const { rerender } = render(<ScrollToTop />);
     window.dispatchEvent(new PopStateEvent('popstate'));
-    pathname = '/portfolio';
+    pathname = '/fit';
     rerender(<ScrollToTop />);
     pathname = '/services';
     rerender(<ScrollToTop />);
@@ -52,7 +52,7 @@ describe('ScrollToTop', () => {
   it('issues a second, corrective jump two animation frames later, to win against the ' +
     'delayed browser focus-scroll that nudges the page out from under the fixed header', async () => {
     const { rerender } = render(<ScrollToTop />);
-    pathname = '/portfolio';
+    pathname = '/services';
     rerender(<ScrollToTop />);
     expect((window.scrollTo as jest.Mock).mock.calls.length).toBe(1);
     await new Promise((r) => setTimeout(r, 50));
@@ -72,8 +72,8 @@ describe('ScrollToTop', () => {
     window.dispatchEvent(new PopStateEvent('popstate'));
 
     // An ordinary nav click now changes the pathname for real.
-    window.history.pushState({}, '', '/portfolio');
-    pathname = '/portfolio';
+    window.history.pushState({}, '', '/services');
+    pathname = '/services';
     rerender(<ScrollToTop />);
 
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
@@ -81,7 +81,7 @@ describe('ScrollToTop', () => {
 
   it('skips the corrective jump if the person scrolls on their own first', async () => {
     const { rerender } = render(<ScrollToTop />);
-    pathname = '/portfolio';
+    pathname = '/services';
     rerender(<ScrollToTop />);
     expect((window.scrollTo as jest.Mock).mock.calls.length).toBe(1);
     window.dispatchEvent(new Event('wheel'));

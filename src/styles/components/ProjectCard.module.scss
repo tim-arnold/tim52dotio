@@ -1,23 +1,18 @@
+// The card is the positioning context for the title button's stretched hit area (.open::after).
 .card {
-  height: 100%;
-}
-
-.link {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
-  // Opaque equivalent of 2% white on --bg, so grid pulses and staged drawings stay behind the cards.
+  // Opaque equivalent of 2% white on --bg, so staged drawings stay behind the cards.
   background: #221f1e;
-  color: inherit;
-  text-decoration: none;
-  transition: border-color 0.2s ease, transform 0.2s ease;
+  transition: border-color 0.2s ease;
 
   &:hover {
     border-color: rgba(47, 213, 138, 0.5);
-    transform: translateY(-2px);
   }
 }
 
@@ -52,6 +47,35 @@
   font-size: 1.35rem;
 }
 
+// Title button: looks like the heading text; its ::after covers the whole card so the card is the target.
+.open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+  }
+
+  // The ring goes on the whole card, inset so the carousel track's overflow can't clip it.
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      outline: 3px solid var(--accent);
+      outline-offset: -3px;
+    }
+  }
+}
+
 .description {
   display: -webkit-box;
   overflow: hidden;
@@ -76,10 +100,23 @@
   }
 }
 
-.cta {
+// Sits above the stretched button so it stays its own target.
+.visit {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
   margin-top: auto;
   padding-top: 0.5rem;
   color: var(--accent);
   font-size: 0.875rem;
   font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline-offset: 2px;
+  }
 }

@@ -1,4 +1,3 @@
-import { mulberry32 } from './drawings/abstract';
 import { bandProgress, type GridPoint, type Route } from './geometry';
 
 /* The /services margin chain: from the header's second flow-chart box, small boxes draft down the right
@@ -6,6 +5,18 @@ import { bandProgress, type GridPoint, type Route } from './geometry';
    chain un-draws behind the scroll: box n retracts, then its link to box n + 1, as box n + 2 drafts, so a
    few boxes are on screen at once and the chain reads as moving down the page. Everything is on the fixed
    viewport grid, in cells. Pure, so it is unit-tested. */
+
+/** mulberry32: a tiny seeded PRNG returning floats in [0, 1). */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 /** Seed for the boxes' horizontal stagger. Change it to re-stagger. */
 export const CHAIN_SEED = 2001;

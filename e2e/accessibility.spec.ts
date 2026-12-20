@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const PAGES = ['/', '/portfolio', '/services', '/fit'];
+const PAGES = ['/', '/services', '/fit'];
 
 for (const path of PAGES) {
   test.describe(`page ${path}`, () => {
@@ -24,6 +24,18 @@ for (const path of PAGES) {
     });
   });
 }
+
+test('home has no WCAG 2.2 AA axe violations with the project modal open', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('region', { name: 'Projects' }).getByRole('group').first().getByRole('button').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .exclude('#turnstile-container-global')
+    .analyze();
+  expect(results.violations).toEqual([]);
+});
 
 test('skip link moves focus to main content', async ({ page }) => {
   await page.goto('/');

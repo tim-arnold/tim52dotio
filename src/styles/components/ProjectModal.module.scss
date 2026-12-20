@@ -1,0 +1,132 @@
+// Native modal <dialog>: no padding, so clicks on the dialog element itself are backdrop clicks.
+.dialog {
+  width: min(960px, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #221f1e;
+  color: var(--fg);
+
+  &::backdrop {
+    background: rgba(13, 11, 11, 0.8);
+  }
+
+  // One-time open fade and scale; none under reduced motion.
+  @media (prefers-reduced-motion: no-preference) {
+    &[open] {
+      animation: dialog-in 0.2s ease-out;
+    }
+
+    &[open]::backdrop {
+      animation: backdrop-in 0.2s ease-out;
+    }
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.content {
+  position: relative;
+  // Scrolls internally on short viewports; the dialog's own box stays fixed.
+  max-height: calc(100dvh - 2rem - 2px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(29, 26, 25, 0.9);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent);
+  }
+
+  span {
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+}
+
+.media {
+  // 16:9 at the dialog's width, capped so the title and description fit on short viewports; object-fit crops.
+  height: min(calc(min(960px, 100vw - 2rem) * 9 / 16), 50dvh);
+  overflow: hidden;
+  border-radius: 12px 12px 0 0;
+  background: #000;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+}
+
+.meta {
+  color: var(--accent);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.title {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+}
+
+.description {
+  max-width: 44rem;
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+}
+
+.tech {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+  list-style: none;
+
+  li {
+    padding: 0.2rem 0.6rem;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    color: var(--fg-muted);
+    font-size: 0.8rem;
+  }
+}

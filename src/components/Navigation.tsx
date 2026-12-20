@@ -7,7 +7,8 @@ import Wordmark from './Wordmark';
 import styles from '@/styles/components/Navigation.module.scss';
 
 export const NAV_LINKS = [
-  { href: '/portfolio', label: 'Work' },
+  // The home page's work section; never marked current, since no pathname matches a hash link.
+  { href: '/#work', label: 'Work' },
   { href: '/services', label: 'Services' },
 ] as const;
 

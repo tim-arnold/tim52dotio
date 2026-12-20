@@ -7,8 +7,6 @@ import ServicesSummary from '@/components/home/ServicesSummary';
 import { getProjects, getServiceCards } from '@/lib/sanity.queries';
 import { personJsonLd } from '@/lib/structured-data';
 
-const FEATURED_PROJECTS = 3;
-
 export default async function Home() {
   const [services, projects] = await Promise.all([getServiceCards(), getProjects()]);
 
@@ -20,7 +18,7 @@ export default async function Home() {
         <Hero />
         <AboutStats />
         <ServicesSummary services={services} />
-        <SelectedWork projects={projects.slice(0, FEATURED_PROJECTS)} />
+        <SelectedWork projects={projects} />
         <AskSection />
       </main>
     </>

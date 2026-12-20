@@ -26,7 +26,7 @@ export default function ConsoleMessage() {
        • Make your users (and your cows) happy
 
     📧 Let's chat about your next exciting web project!
-       tim@tim52.io | https://tim52.io/portfolio
+       tim@tim52.io | https://tim52.io/#work
 
     P.S. - This cow was photographed in County Kerry, Ireland.
            She's available for consulting but charges in grass.

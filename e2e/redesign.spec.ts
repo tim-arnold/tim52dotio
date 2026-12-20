@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 test('code samples page is gone', async ({ page }) => {
@@ -8,16 +10,25 @@ test('code samples page is gone', async ({ page }) => {
 test('/fit is noindex and not linked from the site', async ({ page }) => {
   await page.goto('/fit');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
-  for (const path of ['/', '/portfolio', '/services']) {
+  for (const path of ['/', '/services']) {
     await page.goto(path);
     await expect(page.locator('a[href="/fit"]')).toHaveCount(0);
   }
+});
+
+test('/portfolio is gone from the static build and redirects to the home work section', () => {
+  const out = join(process.cwd(), 'out');
+  expect(existsSync(join(out, 'index.html'))).toBe(true);
+  expect(existsSync(join(out, 'portfolio.html'))).toBe(false);
+  expect(existsSync(join(out, 'portfolio'))).toBe(false);
+  expect(readFileSync(join(out, '_redirects'), 'utf8')).toMatch(/^\/portfolio \/#work 301$/m);
 });
 
 test('sitemap lists public pages only', async ({ request }) => {
   const body = await (await request.get('/sitemap.xml')).text();
   expect(body).toContain('https://tim52.io/services');
   expect(body).not.toContain('/fit');
+  expect(body).not.toContain('/portfolio');
   expect(body).not.toContain('/code-samples');
 });
 
@@ -71,49 +82,6 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     });
     await expect.poll(opacityOf(hero)).toBeLessThan(0.05);
     await expect.poll(opacityOf(services)).toBeGreaterThan(0.95);
-  });
-
-  test('/portfolio stages one drawing besides the contact one at 1440', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/portfolio');
-    const drawings = page.locator('body > svg[data-draft]');
-    await expect(drawings).toHaveCount(2);
-    await expect(page.locator('svg[data-draft]')).toHaveCount(2);
-  });
-
-  test('/portfolio shows scroll-linked grid pulses behind the cards at 1440', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/portfolio');
-    const pulses = page.locator('svg[data-grid-pulses]');
-    await expect(pulses).toHaveCount(1);
-    await expect(pulses).toHaveCSS('position', 'fixed');
-    const seen = await page.evaluate(async () => {
-      const grid = document.getElementById('projects')!;
-      const top = grid.getBoundingClientRect().top + window.scrollY;
-      for (let y = top - innerHeight / 2; y < top + grid.offsetHeight; y += 40) {
-        window.scrollTo({ top: y, behavior: 'instant' });
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        const shown = Array.from(document.querySelectorAll<SVGGElement>('svg[data-grid-pulses] g > g')).some(
-          (g) => Number(getComputedStyle(g).opacity) > 0 && Number(g.querySelector('path')!.style.strokeDashoffset) < Number(g.querySelector('path')!.style.strokeDasharray),
-        );
-        if (shown) return true;
-      }
-      return false;
-    });
-    expect(seen).toBe(true);
-  });
-
-  test('/portfolio has no grid pulses at 375 or under reduced motion', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto('/portfolio');
-    await page.waitForTimeout(300);
-    await expect(page.locator('svg[data-grid-pulses]')).toHaveCount(0);
-
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/portfolio');
-    await page.waitForTimeout(300);
-    await expect(page.locator('svg[data-grid-pulses]')).toHaveCount(0);
   });
 
   test('the finished hero drawing is not visible before hydration at 1440', async ({ page }) => {
@@ -314,13 +282,19 @@ test.describe('every page navigation lands at the top of the new page', () => {
     test.describe(vp.name, () => {
       test.use({ viewport: { width: vp.width, height: vp.height } });
 
-      test('nav Work link lands at the top', async ({ page }) => {
-        await page.goto('/');
+      test('nav Work link from another page lands on the home work section, below the header', async ({ page }) => {
+        await page.goto('/services');
         await scrollPartway(page);
         await openMobileMenuIfPresent(page);
         await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Work' }).click();
-        await page.waitForURL('**/portfolio');
-        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        await page.waitForURL(/\/#work$/);
+        const work = page.locator('#work');
+        await expect(work).toBeInViewport();
+        const headerBottom = await page.locator('[data-site-header]').evaluate((el) => el.getBoundingClientRect().bottom);
+        await expect
+          .poll(() => page.getByRole('heading', { level: 2, name: 'Selected work' }).evaluate((el) => el.getBoundingClientRect().top))
+          .toBeGreaterThanOrEqual(headerBottom);
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       });
 
       test('nav Services link lands at the top', async ({ page }) => {
@@ -336,7 +310,7 @@ test.describe('every page navigation lands at the top of the new page', () => {
       });
 
       test('wordmark/home link lands at the top', async ({ page }) => {
-        await page.goto('/portfolio');
+        await page.goto('/services');
         await scrollPartway(page);
         await page.locator('a[href="/"]').first().click();
         await page.waitForURL(/\/$/);
@@ -373,8 +347,8 @@ test.describe('every page navigation lands at the top of the new page', () => {
         await scrollPartway(page);
         const before = await page.evaluate(() => Math.round(window.scrollY));
         await openMobileMenuIfPresent(page);
-        await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Work' }).click();
-        await page.waitForURL('**/portfolio');
+        await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Services' }).click();
+        await page.waitForURL('**/services');
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
         await page.goBack();
         await page.waitForURL(/\/$/);
@@ -387,7 +361,7 @@ test.describe('every page navigation lands at the top of the new page', () => {
 
   test('hero drawing is back in its load state after arriving at / from another page', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/portfolio');
+    await page.goto('/services');
     await page.getByRole('link', { name: 'tim52, home' }).click();
     await page.waitForURL(/\/$/);
     // Match the hero drawing by its known width (504, same as in the crossfade test above), not
@@ -401,7 +375,7 @@ test.describe('every page navigation lands at the top of the new page', () => {
   test('a popstate with no pathname change does not leave a stale flag that skips the next real nav', async ({ page }) => {
     // Failing sequence: visit / -> click "Start a conversation" (#contact, no pathname change) ->
     // browser Back (popstate fires, pathname still '/', so nothing consumes a naive flag) -> click nav
-    // "Work". Without the href-based popstate check, the leftover flag wrongly makes that last, entirely
+    // "Services". Without the href-based popstate check, the leftover flag wrongly makes that last, entirely
     // unrelated navigation look like a back/forward one and skips the top-jump.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
@@ -409,10 +383,85 @@ test.describe('every page navigation lands at the top of the new page', () => {
     await page.waitForTimeout(300);
     await page.goBack();
     await page.waitForTimeout(300);
-    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Work' }).click();
-    await page.waitForURL('**/portfolio');
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Services' }).click();
+    await page.waitForURL('**/services');
     // Settled value, not an immediate read: this navigation's corrective jump (two rAFs after the
     // initial one) needs a moment to land, same as the focus-driven drift it's correcting for.
     await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 1000 }).toBe(0);
+  });
+});
+
+test.describe('home work carousel and project modal', () => {
+  const carousel = (page: Page) => page.getByRole('region', { name: 'Projects' });
+  const track = (page: Page) => page.locator('#work-track');
+
+  test('Next moves the track by one slide', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.locator('#work').scrollIntoViewIfNeeded();
+    const slides = carousel(page).getByRole('group');
+    expect(await slides.count()).toBeGreaterThan(3);
+    await expect(slides.first()).toHaveAccessibleName(`1 of ${await slides.count()}`);
+    const previous = page.getByRole('button', { name: 'Previous project' });
+    await expect(previous).toHaveAttribute('aria-disabled', 'true');
+    const step = await track(page).evaluate((el) => {
+      const [a, b] = Array.from(el.children) as HTMLElement[];
+      return b.offsetLeft - a.offsetLeft;
+    });
+    await page.getByRole('button', { name: 'Next project' }).click();
+    await expect.poll(() => track(page).evaluate((el) => Math.round(el.scrollLeft))).toBe(step);
+    await expect(previous).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  test('a card opens the project modal, Escape closes it, and focus returns to the card', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const card = carousel(page).getByRole('group').first().getByRole('button');
+    const title = (await card.textContent())!.trim();
+    await card.click();
+    const dialog = page.getByRole('dialog', { name: title });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+    await expect(dialog.getByRole('link', { name: /Visit site.*\(opens in a new tab\)/ })).toHaveAttribute('target', '_blank');
+    expect(await page.evaluate(() => document.documentElement.classList.contains('modal-open'))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(card).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.classList.contains('modal-open'))).toBe(false);
+  });
+
+  test('a backdrop click closes the modal', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const card = carousel(page).getByRole('group').first().getByRole('button');
+    await card.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.mouse.click(10, 10);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(card).toBeFocused();
+  });
+
+  test('at 375 the track scrolls but the page never scrolls sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    await page.locator('#work').scrollIntoViewIfNeeded();
+    const overflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    expect(await track(page).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await track(page).evaluate((el) => el.scrollBy({ left: 300, behavior: 'instant' }));
+    await expect.poll(() => track(page).evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  });
+
+  test('at 375 the modal fits inside the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('/');
+    await carousel(page).getByRole('group').first().getByRole('button').click();
+    const box = await page.getByRole('dialog').boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    expect(box!.height).toBeLessThanOrEqual(667);
   });
 });

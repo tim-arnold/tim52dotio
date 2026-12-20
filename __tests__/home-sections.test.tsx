@@ -72,9 +72,13 @@ describe('SelectedWork', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows project cards with h3 titles and a link to all work', () => {
-    render(<SelectedWork projects={[project]} />);
+  it('shows every project in the work carousel with h3 titles and no link to a work page', () => {
+    render(<SelectedWork projects={[project, { ...project, _id: 'p2', title: 'Second project' }]} />);
+    expect(screen.getByRole('region', { name: 'Selected work' })).toHaveAttribute('id', 'work');
+    expect(screen.getByRole('region', { name: 'Projects' })).toHaveAttribute('aria-roledescription', 'carousel');
     expect(screen.getByRole('heading', { level: 3, name: 'Unruled Masses' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /see all work/i })).toHaveAttribute('href', '/portfolio');
+    expect(screen.getByRole('heading', { level: 3, name: 'Second project' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /see all work/i })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href="/portfolio"]')).toBeNull();
   });
 });

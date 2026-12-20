@@ -198,25 +198,9 @@
   font-style: italic;
 }
 
-.more {
-  color: var(--accent);
-  font-weight: 700;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
-.workGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem;
-  margin-top: 3rem;
-
-  @media (max-width: 1023px) {
-    grid-template-columns: 1fr;
-  }
+// Lands below the sticky header when reached by the nav's /#work link.
+.work {
+  scroll-margin-top: 5rem;
 }
 
 .askColumn {

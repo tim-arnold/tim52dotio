@@ -10,12 +10,11 @@ Redesign tim52.io for its primary audience, **nonprofit clients**, with a distin
 
 ## Scope
 
-In scope: site-wide design system, navigation, footer and contact, home page, `/portfolio`, `/services`, a new unlisted `/fit` page, removal of `/code-samples`, and the client-facing reframing of the AI chat.
+In scope: site-wide design system, navigation, footer and contact, home page (including a Selected work carousel with a project modal, which replaced the `/portfolio` page), `/services`, a new unlisted `/fit` page, removal of `/code-samples`, and the client-facing reframing of the AI chat.
 
 Out of scope (future):
 
 - **Logo wall** ("Organizations I've worked with"). Needs logos Tim has permission to show.
-- Portfolio "sheet index" layout (considered; card grid chosen for now).
 - Any change to `/evals` (separate Astro build copied into `out/evals/`).
 - Any change to `public/test-recipients/privacy.html` (Chrome extension privacy policy, reached directly from the Chrome Web Store, not linked in site nav).
 
@@ -89,8 +88,8 @@ A reusable engine that draws a line diagram on the plan-paper grid as the user s
 
 - `drawing`: data only. An array of routes, each `{ points: [col, row][], window: [start, end] }` with `window` in 0–1 timeline units. Helpers `rect()` and `line()` build routes.
 - `side`: `"left" | "right"`, which side of the section the drawing occupies.
-- `loadStep`: fraction of the timeline that plays once on page load (hero `0.22`, /portfolio header `0.75`, sections `0`).
-- `staticBelow`: viewport width below which the drawing stays static and inline. The hero and the /portfolio header use `1000`; from 1000px to about 1300px the hero drawing may sit partly under the hero copy, which renders above it. Section drawings default to `1024`, where `.split` stacks. CSS static breakpoints match these numbers, each with a comment naming its `staticBelow`.
+- `loadStep`: fraction of the timeline that plays once on page load (hero `0.22`, /services header `0.75`, sections `0`).
+- `staticBelow`: viewport width below which the drawing stays static and inline. The hero and the /services header use `1000`; from 1000px to about 1300px the hero drawing may sit partly under the hero copy, which renders above it. Section drawings default to `1024`, where `.split` stacks. CSS static breakpoints match these numbers, each with a comment naming its `staticBelow`.
 - `fadeLead`: optional, in px (default `0`). Moves the drawing's whole fade-out window earlier by that much scroll. The services drawing uses six cells (168px) so it clears before the Selected work drawing arrives. Drafting still finishes, and holds, before the earlier fade.
 
 ### Files
@@ -98,14 +97,11 @@ A reusable engine that draws a line diagram on the plan-paper grid as the user s
 ```
 src/components/draft/
   Draft.tsx          # client component: SVG render, fixed-stage wiring, smoothing, cleanup
-  GridPulses.tsx     # client component: scroll-linked grid pulses behind the /portfolio cards
   geometry.ts        # pure math: points → segments, length, pointAt(distance), window mapping, snap,
                      #   stage timing, drafting smoothing (approach)
-  pulses.ts          # pure math: seeded pulse generation and per-scroll pulse frames
   pending.ts         # the draft-pending class and revealDrafts()
   dom.ts             # docTop(), a transform-free document offset
   drawings/
-    abstract.ts      # seeded abstract plan marks for the /portfolio header (mulberry32)
     hero.ts          # webpage wireframe
     services.ts      # strategy → build → audit → support flow
     work.ts          # three offset browser frames
@@ -120,7 +116,7 @@ src/components/draft/
 - Drawings never move relative to the grid while scrolling. They appear, draft, hold, and fade out in place. Opacity and drafting are scroll-linked, so scrolling up reverses them.
 - Lines draw via `stroke-dashoffset`; each diamond sits at the drawn length's endpoint and parks there when its route completes.
 - **Hold before fading.** Every drawing finishes drafting and then holds, fully drawn and fully opaque, before it fades. Section drawings hold for at least six cells or 20% of the viewport height, whichever is larger. The hero holds for four cells (112px), which gives its interior more scroll to draft in. When space is short, the hold shrinks to at most half the distance to the fade; the fade itself is never delayed.
-- **Hero timing:** frame drafts on load (first 22% of the timeline over ~1.4s, ease-out, via GSAP); the remainder completes as the hero scrolls, by the time it is about halfway gone or 112px of scroll before the next content block reaches the drawing, whichever comes first. In a short block, such as the /portfolio header, where the next content reaches the stage before scroll drafting would start, drafting completes the moment the fade begins.
+- **Hero timing:** frame drafts on load (first 22% of the timeline over ~1.4s, ease-out, via GSAP); the remainder completes as the hero scrolls, by the time it is about halfway gone or 112px of scroll before the next content block reaches the drawing, whichever comes first. In a short block, where the next content reaches the stage before scroll drafting would start, drafting completes the moment the fade begins.
 - **Section timing:** a section drawing fades in and starts drafting as its section's top crosses the stage (from the stage's bottom edge to its top edge). Drafting finishes when the section top reaches the header, or one stage height above the stage top if that comes first, and always before the drawing starts fading out.
 - **Fade out:** each drawing except the last one on the page fades out as the next content block after its row (for example, the about section after the hero, or the project cards after the Selected work row) crosses the stage. The incoming drawing fades in over the following section's arrival, so adjacent drawings crossfade. The last drawing (contact) holds once finished.
 - **Smoothing.** The drafting progress shown on screen eases toward the scroll position (an exponential approach with a 0.8s time constant and a small minimum speed), so a fast scroll plays out at a readable pace instead of snapping. It always settles exactly on the scroll position, rewinds the same way, and runs on requestAnimationFrame only while catching up. Opacity is not smoothed, so fades never lag. Drafting snaps to the scroll position on mount and after layout changes, and snaps to finished once a fade begins, so a fading drawing is never incomplete.
@@ -152,19 +148,6 @@ Shapes are fixed by concept; exact coordinates are finalized during implementati
 - **Ask about working with me:** two speech-bubble outlines.
 - **Contact:** an envelope.
 
-### /portfolio header drawing
-
-Abstract plan marks, not a recognizable object: 18 by 8 cells, six to eight rects and orthogonal polylines from a seeded generator (`mulberry32`, `ABSTRACT_SEED = 52`), so the server and every visitor get the identical drawing. It is right-anchored in the page header like the hero's and staged the same way, with `loadStep` 0.75, so most of it drafts on load. It fades as the card grid reaches it. From 1000px up, the header is at least 12 cells tall so the cards start below the drawing at rest, the intro wraps before it, and from 1000px to 1199px the title is set at 5vw.
-
-### Grid pulses (/portfolio)
-
-Lines on the fixed grid in the side margins beside the card grid, like small charges of electricity behind the cards. Scroll-linked only; nothing runs on a timer.
-
-- **Shape.** Each pulse is one orthogonal polyline on whole cells, three or four segments long. It starts with a run up or down a side margin (four to eight cells), then runs across three to seven cells, either in behind the cards or back toward the page edge, then up or down again (briefer, two to four cells, when it is behind the cards), and sometimes across once more. Pulses alternate between the left and right margins, measured from the card grid's edges and snapped to cells. At 1440px, a little over half of their length runs up and down inside the margins (about 56% for the production seed, and 49% to 65% across 10 seeds, averaging about 56%); the rest travels across. Each margin starts its pulses beside the cards, so the first run across heads in behind the cards or back toward the page edge about equally often.
-- **Timing.** About one pulse per 207px of the card grid's scroll range, seeded (`PULSE_SEED = 52`) and regenerated deterministically when the viewport changes. Each owns a scroll window three steps long (about 520px at 1440px, which drafts 15% slower than the first version's 180px spacing), so about three overlap at once and never more than four, with staggered starts. Over its window a pulse drafts with its marker leading, holds, then fades to nothing; scrolling back rewinds it.
-- **Look.** One stroke at 45% `--accent` opacity and 1.25px, plus a 6px diamond styled like the drawings' markers. No glow or blur. The layer is fixed, `aria-hidden`, `pointer-events: none`, and behind content. Project cards have an opaque background (`#221f1e`, the same 2% white tint over `--bg`), so pulses and drawings stay behind them.
-- **Off** under reduced motion and below 1000px, with no static version. The server renders nothing.
-
 ### Fallbacks
 
 - **Server-rendered output is the finished drawing.** JavaScript only rewinds and animates it, so no-JS and failed-JS states are correct by default.
@@ -179,7 +162,7 @@ Lines on the fixed grid in the side margins beside the card grid, like small cha
 
 ### Navigation (site-wide)
 
-- Wordmark left; right: **Work** (`/portfolio`), **Services** (`/services`), **Contact** (`#contact`).
+- Wordmark left; right: **Work** (`/#work`, the home page's Selected work section; never marked current), **Services** (`/services`), **Contact** (`#contact`).
 - Phones keep the existing accessible hamburger (ARIA, focus trap, Escape), restyled.
 - Remove the Code Samples link. Move LinkedIn and other socials to the footer.
 
@@ -188,7 +171,7 @@ Lines on the fixed grid in the side margins beside the card grid, like small cha
 1. **Hero**: pill "Nonprofit tech since 2001"; H1 "Technology that works for your mission."; one-line lead; "Start a conversation ↓" button to `#contact`; hero `<Draft>` on the right; plan-paper grid background masked to fade in from the right.
 2. **About + stats**: two columns. Left: large statement and a condensed version of the current bio, with photo (`/images/tim52.webp`). Right: stats **20+** Years, **3** Agencies, **99.9%\*** Nonprofit, footnote "\* The other 0.1% keeps the lights on."
 3. **Services summary**: every published Sanity service card as a compact card (title + tagline), each linking to `/services#<slug>`. Services `<Draft>`.
-4. **Selected work**: first three projects by Sanity `order`, in the portfolio card style, plus "See all work →". Work `<Draft>`.
+4. **Selected work**: a carousel of every published project by Sanity `order` (see "Selected work carousel and project modal" below). Work `<Draft>`.
 5. **Ask about working with me**: `AskAI` rendered directly (no tabs), privacy notice retained. Chat `<Draft>`.
 6. **Contact** (lives in the root layout, closes every page): left column pitch, `tim@tim52.io`, "Currently available for fractional and project work."; right column the existing `ContactForm` restyled, logic and Cloudflare function unchanged. Contact `<Draft>`.
 7. **Footer**: copyright, social links.
@@ -196,7 +179,7 @@ Lines on the fixed grid in the side margins beside the card grid, like small cha
 ### Data flow
 
 - All Sanity reads stay in server components at build time via `@sanity/client` (not `next-sanity`; see project memory on stale fetch cache).
-- Client components: `Draft`, `Navigation`, `AskAI`, `ContactForm`, `ScrollReveal`, `ConsoleMessage`.
+- Client components: `Draft`, `Navigation`, `WorkCarousel`, `ProjectModal`, `AskAI`, `ContactForm`, `ScrollReveal`, `ConsoleMessage`.
 
 ### Copy and metadata
 
@@ -208,14 +191,15 @@ Lines on the fixed grid in the side margins beside the card grid, like small cha
 
 ## 4. Inner pages and content
 
-### `/portfolio`: card grid
+### Selected work carousel and project modal
 
-- Header "Selected work" + one-line intro, over the faded grid.
-- Two columns on desktop, one on phones. All published projects.
-- Card: 16:9 screenshot honoring `screenshotPosition`; emerald small-caps meta "agency · role"; title (800, 112%); description clamped to two lines; up to four tech chips.
-- The **whole card is one link** to the live site (new tab), with a visible affordance and an accessible name that says it opens in a new tab.
-- Remove the hover-only "View Site" overlay and the hardcoded agency-link special cases in `ProjectCard.tsx`.
-- Screenshot URLs request `?w=1200&fm=webp` from Sanity's CDN.
+The `/portfolio` page is gone. Its projects live in the home page's Selected work section, which is the target of the nav's **Work** link.
+
+- **Carousel (`WorkCarousel.tsx`).** Every published project, in Sanity `order`. A native horizontal scroller (`<ul>` of `<li>` slides) with CSS scroll snap: about three cards visible from 1024px, two on tablets, and about 1.15 on phones, so the next card peeks in. The track scrolls; the page never scrolls sideways. No autoplay and no looping motion.
+- **Accessibility (WAI-ARIA APG carousel, no autoplay).** The wrapper is `role="region"` with `aria-roledescription="carousel"` and the name "Projects". Each slide holds a `role="group"` with `aria-roledescription="slide"` and `aria-label="N of M"`. Previous and Next buttons ("Previous project", "Next project") move by one slide width, smoothly unless reduced motion is on; at the ends they are `aria-disabled` so focus is never lost. Tabbing to a card scrolls its slide into view.
+- **Card (`ProjectCard.tsx`).** 16:9 screenshot honoring `screenshotPosition`; emerald small-caps meta "agency · role"; H3 title; description clamped to two lines; up to four tech chips. The title is a button whose hit area covers the card and opens the project modal. A "Visit site ↗" link to the live site sits beside it (never inside), opens a new tab, and says so in its accessible name, so the card still works without JS. Screenshot URLs request `?w=1200&fm=webp`.
+- **Modal (`ProjectModal.tsx`).** A native `<dialog>` opened with `showModal()` and labeled by the project title (H2). It shows a large screenshot (`?w=1600&fm=webp`, with Sanity alt text), meta, the full description, every tech chip, and a "Visit site ↗" button link that opens a new tab and says so. Close button, Escape, and a backdrop click all close it; focus moves to Close on open and returns to the card on close. Page scroll is locked with `html.modal-open`, like the mobile menu's `menu-open`. Dark surface, `--line` border, about 960px wide; it scrolls internally on short viewports. A short one-time fade and scale on open, none under reduced motion.
+- **Redirect.** `public/_redirects` (Cloudflare Pages) sends `/portfolio` and `/portfolio/` to `/#work` with a 301.
 
 ### `/services`: numbered rows
 
@@ -235,7 +219,7 @@ Lines on the fixed grid in the side margins beside the card grid, like small cha
 
 ### Sitemap
 
-`/`, `/portfolio`, `/services`. Update `lastModified` dates.
+`/`, `/services`. Update `lastModified` dates.
 
 ### Sanity content tasks (Tim, in Studio; not code)
 
@@ -295,7 +279,7 @@ No schema change: `tagline` and `slug` already exist, and all six currently publ
 ### Accessibility (WCAG 2.2 AA)
 
 - Contrast on `--bg`: `--fg` 17.30:1, `--fg-muted` 10.87:1, `--fg-faint` 5.22:1, `--accent` 9.07:1; `--on-accent` on `--accent` 9.07:1. Recheck any new pairing.
-- Visible emerald focus rings on all interactive elements, including portfolio cards and service anchors.
+- Visible emerald focus rings on all interactive elements, including project cards, carousel controls, and service anchors.
 - One H1 per page; sections as H2.
 - Keep skip link and hamburger focus trap.
 - Drawings `aria-hidden`; all motion honors reduced motion.
@@ -320,7 +304,7 @@ No schema change: `tagline` and `slug` already exist, and all six currently publ
 
 - Update `e2e/accessibility.spec.ts` and `e2e/performance.spec.ts` for the new structure.
 - Add: one H1 per page; `/code-samples` returns 404; `/fit` has `noindex`; drawings render complete under emulated reduced motion.
-- axe-core scan of `/`, `/portfolio`, `/services`, `/fit`.
+- axe-core scan of `/` (with the project modal closed and open), `/services`, and `/fit`.
 
 **Manual**
 
@@ -346,7 +330,7 @@ No schema change: `tagline` and `slug` already exist, and all six currently publ
 | Hero texture | Plan-paper grid with diamonds that draft a webpage wireframe |
 | Drafting reuse | Services, Selected work, Ask, Contact |
 | Home order | Proof first: hero → about/stats → services → work → ask → contact |
-| Portfolio | Card grid |
+| Work | Home carousel with a project modal; `/portfolio` removed and redirected to `/#work` |
 | Services | Numbered rows, Sanity-sourced |
 | AI | Chat reframed for clients; fit assessment moved to unlisted `/fit` |
 | Code samples | Removed |

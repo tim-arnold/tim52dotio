@@ -26,8 +26,8 @@ export default function NotFound() {
 
                 <p>I hope you&apos;re proud of yourself, Curtis.</p>
 
-                <p>Were I you, I&apos;d head to the <Link href="/">home</Link>, <Link href="/portfolio">portfolio</Link>,
-                    or <Link href="/services">services</Link> page.</p>
+                <p>Were I you, I&apos;d head to the <Link href="/">home page</Link>, <Link href="/#work">my work</Link>,
+                    or <Link href="/services">services</Link>.</p>
 
                 <p>Honestly, I&apos;m not even sure how you got here.</p>
             </div>

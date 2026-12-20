@@ -22,7 +22,7 @@ describe('Navigation', () => {
   it('links to Work and Services only', () => {
     render(<Navigation />);
     expect(NAV_LINKS.map((l) => l.label)).toEqual(['Work', 'Services']);
-    expect(screen.getByRole('link', { name: 'Work' })).toHaveAttribute('href', '/portfolio');
+    expect(screen.getByRole('link', { name: 'Work' })).toHaveAttribute('href', '/#work');
     expect(screen.getByRole('link', { name: 'Services' })).toHaveAttribute('href', '/services');
     expect(screen.queryByRole('link', { name: 'Contact' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /code/i })).not.toBeInTheDocument();
@@ -33,6 +33,15 @@ describe('Navigation', () => {
     render(<Navigation />);
     expect(screen.getByRole('link', { name: 'Services' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Work' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('never marks Work current, since it is a section of the home page', () => {
+    for (const path of ['/', '/services', '/fit']) {
+      mockPathname.mockReturnValue(path);
+      const { unmount } = render(<Navigation />);
+      expect(screen.getByRole('link', { name: 'Work' })).not.toHaveAttribute('aria-current');
+      unmount();
+    }
   });
 
   it('opens the mobile menu and focuses the first link', () => {

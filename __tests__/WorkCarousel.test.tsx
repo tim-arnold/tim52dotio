@@ -1,0 +1,198 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import WorkCarousel from '@/components/WorkCarousel';
+import { modalScreenshotUrl } from '@/components/ProjectModal';
+import type { Project } from '@/lib/sanity.queries';
+
+const make = (n: number): Project => ({
+  _id: `p${n}`,
+  title: `Project ${n}`,
+  slug: { current: `project-${n}` },
+  url: `https://example.org/${n}`,
+  screenshot: { asset: { _ref: `image-abc${n}-1200x760-png`, _type: 'reference' }, alt: `Project ${n} home page` },
+  screenshotPosition: 'center top',
+  description: `The full description of project ${n}, which runs long enough that the card clamps it to two lines.`,
+  role: ['Full Stack', 'Lead'],
+  tech: ['HTML', 'CSS', 'JavaScript', 'GSAP', 'Pantheon'],
+  company: 'Outright',
+  order: n,
+});
+
+const projects = [1, 2, 3, 4].map(make);
+
+// Track metrics: 4 slides 300px apart (280 wide + 20 gap) in a 600px viewport.
+const SLIDE_STEP = 300;
+const TRACK_WIDTH = 600;
+const SCROLL_WIDTH = SLIDE_STEP * 4 - 20;
+
+let reduce = false;
+let scrollBy: jest.Mock;
+
+beforeAll(() => {
+  // jsdom has no <dialog> behavior; mirror the browser's open/close and close event.
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    if (!this.hasAttribute('open')) return;
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+});
+
+beforeEach(() => {
+  reduce = false;
+  window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+    matches: query.includes('reduce') && reduce,
+    media: query,
+    onchange: null,
+    addListener: jest.fn(),
+    removeListener: jest.fn(),
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+    dispatchEvent: jest.fn(),
+  }));
+  scrollBy = jest.fn();
+  Element.prototype.scrollBy = scrollBy;
+  Element.prototype.scrollIntoView = jest.fn();
+  jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.dataset.track !== undefined ? TRACK_WIDTH : 0;
+  });
+  jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.dataset.track !== undefined ? SCROLL_WIDTH : 0;
+  });
+  jest.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+    const index = Array.from(this.parentElement?.children ?? []).indexOf(this);
+    return this.tagName === 'LI' ? index * SLIDE_STEP : 0;
+  });
+  document.documentElement.className = '';
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+const track = () => document.querySelector<HTMLElement>('[data-track]')!;
+const scrollTrackTo = (left: number) => {
+  track().scrollLeft = left;
+  fireEvent.scroll(track());
+};
+
+describe('WorkCarousel', () => {
+  it('is a labeled carousel of every project, each slide labeled N of M', () => {
+    render(<WorkCarousel projects={projects} />);
+    const carousel = screen.getByRole('region', { name: 'Projects' });
+    expect(carousel).toHaveAttribute('aria-roledescription', 'carousel');
+    const slides = within(carousel).getAllByRole('group');
+    expect(slides).toHaveLength(4);
+    slides.forEach((slide, i) => {
+      expect(slide).toHaveAttribute('aria-roledescription', 'slide');
+      expect(slide).toHaveAccessibleName(`${i + 1} of 4`);
+      expect(within(slide).getByRole('button', { name: `Project ${i + 1}` })).toBeInTheDocument();
+    });
+  });
+
+  it('disables Previous at the start and Next at the end', () => {
+    render(<WorkCarousel projects={projects} />);
+    const previous = screen.getByRole('button', { name: 'Previous project' });
+    const next = screen.getByRole('button', { name: 'Next project' });
+    expect(previous).toHaveAttribute('aria-disabled', 'true');
+    expect(next).toHaveAttribute('aria-disabled', 'false');
+
+    act(() => scrollTrackTo(SLIDE_STEP));
+    expect(previous).toHaveAttribute('aria-disabled', 'false');
+    expect(next).toHaveAttribute('aria-disabled', 'false');
+
+    act(() => scrollTrackTo(SCROLL_WIDTH - TRACK_WIDTH));
+    expect(previous).toHaveAttribute('aria-disabled', 'false');
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('moves by one slide, smoothly unless reduced motion is on, and does nothing when disabled', () => {
+    render(<WorkCarousel projects={projects} />);
+    const previous = screen.getByRole('button', { name: 'Previous project' });
+    const next = screen.getByRole('button', { name: 'Next project' });
+
+    fireEvent.click(previous);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    fireEvent.click(next);
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: SLIDE_STEP, behavior: 'smooth' });
+
+    reduce = true;
+    act(() => scrollTrackTo(SLIDE_STEP));
+    fireEvent.click(previous);
+    expect(scrollBy).toHaveBeenLastCalledWith({ left: -SLIDE_STEP, behavior: 'auto' });
+  });
+
+  it('scrolls a slide into view when a card inside it gets focus', () => {
+    render(<WorkCarousel projects={projects} />);
+    const slide = screen.getAllByRole('group')[3];
+    const button = within(slide).getByRole('button', { name: 'Project 4' });
+    const scrollIntoView = jest.fn();
+    slide.scrollIntoView = scrollIntoView;
+    fireEvent.focus(button);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  });
+});
+
+describe('ProjectModal, opened from a card', () => {
+  const open = (n = 2) => {
+    render(<WorkCarousel projects={projects} />);
+    const card = screen.getByRole('button', { name: `Project ${n}` });
+    card.focus();
+    fireEvent.click(card);
+    return { card, dialog: screen.getByRole('dialog', { name: `Project ${n}` }) };
+  };
+
+  it('opens a modal dialog with the full description, all tech, and the visit link', () => {
+    const { dialog } = open();
+    expect(dialog.tagName).toBe('DIALOG');
+    expect(dialog).toHaveAttribute('open');
+    const d = within(dialog);
+    expect(d.getByRole('heading', { level: 2, name: 'Project 2' })).toBeInTheDocument();
+    expect(d.getByText('Outright · Full Stack, Lead')).toBeInTheDocument();
+    expect(d.getByText(projects[1].description)).toBeInTheDocument();
+    expect(d.getAllByRole('listitem').map((li) => li.textContent)).toEqual(projects[1].tech);
+    expect(d.getByRole('img', { name: 'Project 2 home page' })).toBeInTheDocument();
+    const link = d.getByRole('link', { name: /Visit site.*\(opens in a new tab\)$/ });
+    expect(link).toHaveAttribute('href', 'https://example.org/2');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('moves focus into the dialog and locks page scroll while open', () => {
+    const { dialog } = open();
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus();
+    expect(document.documentElement).toHaveClass('modal-open');
+  });
+
+  it('closes with the Close button and returns focus to the card', () => {
+    const { card, dialog } = open();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(card).toHaveFocus();
+    expect(document.documentElement).not.toHaveClass('modal-open');
+  });
+
+  it('closes on Escape and returns focus to the card', () => {
+    const { card, dialog } = open(3);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(card).toHaveFocus();
+  });
+
+  it('closes on a backdrop click but not a click inside the content', () => {
+    const { card, dialog } = open();
+    fireEvent.click(within(dialog).getByText(projects[1].description));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(dialog);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(card).toHaveFocus();
+  });
+
+  it('requests a large WebP screenshot from the Sanity CDN', () => {
+    const url = modalScreenshotUrl(projects[0]);
+    expect(url).toContain('w=1600');
+    expect(url).toContain('fm=webp');
+  });
+});

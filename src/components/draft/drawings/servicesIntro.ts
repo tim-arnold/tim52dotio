@@ -12,7 +12,7 @@ export const servicesIntroDrawing: Drawing = {
   ],
 };
 
-// Like the /portfolio header, most of it drafts on load: the first box, the connector, and about half the
+// Most of it drafts on load: the first box, the connector, and about half the
 // second box. The rest finishes as the page starts to scroll.
 export const SERVICES_INTRO_LOAD_STEP = 0.75;
 

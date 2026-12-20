@@ -116,7 +116,7 @@ export default function Draft({
     const svg = svgRef.current;
     if (!staged || !root || !svg) return;
 
-    // The drawing's own block: its section, or a page header such as /portfolio's.
+    // The drawing's own block: its section, or a page header such as /services'.
     const section = root.closest<HTMLElement>('section, header') ?? root;
     const header = document.querySelector<HTMLElement>('[data-site-header]');
     const isHero = loadStep > 0;

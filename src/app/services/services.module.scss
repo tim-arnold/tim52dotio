@@ -13,7 +13,7 @@
   }
 }
 
-// Placeholder for the two-box flow-chart drawing, right-anchored in the header like /portfolio's drawing.
+// Placeholder for the two-box flow-chart drawing, right-anchored in the header like the home hero's.
 // Scoped under .intro so it outranks Draft.module.scss's `.draft { position: relative }`.
 .intro .headerDraft {
   position: absolute;
@@ -37,7 +37,7 @@
   font-size: clamp(2.5rem, 6vw, 4.5rem);
 
   // From the drawing's staticBelow (1000) until the drawing clears it on its own, keep the title beside it.
-  // This title is longer than /portfolio's, so it steps down a little further than that page's 5vw.
+  // This title is long, so it steps down a little further than 5vw.
   @media (min-width: 1000px) and (max-width: 1199px) {
     font-size: 4.6vw;
   }

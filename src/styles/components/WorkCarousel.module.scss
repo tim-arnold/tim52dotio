@@ -1,0 +1,73 @@
+.carousel {
+  margin-top: 3rem;
+}
+
+.controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: #221f1e;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+
+  &:hover {
+    border-color: var(--accent);
+  }
+
+  &[aria-disabled='true'] {
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--fg-faint);
+    cursor: default;
+  }
+}
+
+// Native horizontal scroller: swipe, trackpad, and Tab move it; the page itself never scrolls sideways.
+// The vertical padding keeps card hover borders and focus rings clear of the overflow clip.
+.track {
+  --gap: 1.5rem;
+  --per-view: 3;
+
+  display: flex;
+  gap: var(--gap);
+  padding: 4px 0 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-color: rgba(47, 213, 138, 0.5) transparent;
+  scrollbar-width: thin;
+  list-style: none;
+
+  @media (max-width: 1023px) {
+    --per-view: 2;
+  }
+
+  @media (max-width: 767px) {
+    --gap: 1rem;
+    // About 1.15 cards, so the next one peeks in.
+    --per-view: 1.15;
+  }
+}
+
+.slide {
+  flex: 0 0 calc((100% - (var(--per-view) - 1) * var(--gap)) / var(--per-view));
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.slideInner {
+  height: 100%;
+}

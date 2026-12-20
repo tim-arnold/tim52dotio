@@ -83,6 +83,19 @@ export default function ServicesDiagram({ introId, rowsId }: { introId: string; 
   const svgRef = useRef<SVGSVGElement>(null);
   const pathRefs = useRef<(SVGPathElement | null)[]>([]);
   const markerRefs = useRef<(SVGRectElement | null)[]>([]);
+  // The header's load step plays once per page visit. Its progress, the tween, and the current draw
+  // function live outside the drawing effect, which re-runs on every re-measure (resize, zoom, fonts).
+  const load = useRef({ value: 0, started: false });
+  const tweenRef = useRef<{ kill: () => void } | null>(null);
+  const drawRef = useRef<(() => void) | null>(null);
+  const unmounted = useRef(false);
+  useLayoutEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+      tweenRef.current?.kill();
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const reduce = window.matchMedia(REDUCE);
@@ -153,12 +166,19 @@ export default function ServicesDiagram({ introId, rowsId }: { introId: string; 
       }
     };
     measure();
+    // Re-measure once web fonts settle (a late Archivo swap moves the text and the page height). The load
+    // step lives outside the drawing effect, so this can't replay it.
+    let alive = true;
+    document.fonts?.ready.then(() => {
+      if (alive) measure();
+    });
     reduce.addEventListener?.('change', measure);
     wide.addEventListener?.('change', measure);
     window.addEventListener('resize', measure);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     observer?.observe(document.body);
     return () => {
+      alive = false;
       reduce.removeEventListener?.('change', measure);
       wide.removeEventListener?.('change', measure);
       window.removeEventListener('resize', measure);
@@ -184,7 +204,7 @@ export default function ServicesDiagram({ introId, rowsId }: { introId: string; 
     const headerCount = servicesIntroDrawing.routes.length;
     // Smoothing eases a normalized scroll position; drafting, un-drafting, and the chain all follow it.
     const target = { u: 0 };
-    const shown = { load: 0, u: 0 };
+    const shown = { u: 0 };
 
     const paint = (i: number, frame: { dashArray: string; dashOffset: number; marker: readonly [number, number]; visible: boolean }) => {
       const path = pathRefs.current[i];
@@ -203,7 +223,7 @@ export default function ServicesDiagram({ introId, rowsId }: { introId: string; 
 
     const draw = () => {
       const y = shown.u * maxScroll;
-      const t = timeline(shown.load, introProgress(y, timing), SERVICES_INTRO_LOAD_STEP);
+      const t = timeline(load.current.value, introProgress(y, timing), SERVICES_INTRO_LOAD_STEP);
       const retract = introRetract(y, timing);
       const state = chain ? chainState(y, windows, chain.count) : null;
       servicesIntroDrawing.routes.forEach((route, i) => {
@@ -261,23 +281,30 @@ export default function ServicesDiagram({ introId, rowsId }: { introId: string; 
     };
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    // The header's load step drafts once, over 1.4s, like the other staged drawings.
-    let cancelled = false;
-    let tween: { kill: () => void } | null = null;
-    import('gsap')
-      .then(({ gsap }) => {
-        if (cancelled) return;
-        tween = gsap.to(shown, { load: 1, duration: LOAD_SECONDS, ease: 'power3.out', onUpdate: draw });
-      })
-      .catch(() => {
-        // If GSAP fails, show the load step finished rather than not at all.
-        shown.load = 1;
-        draw();
-      });
+    drawRef.current = draw;
+    // The header's load step drafts once, over 1.4s, like the other staged drawings. Re-measures keep its
+    // progress and the running tween, which draws through drawRef.
+    if (!load.current.started) {
+      load.current.started = true;
+      import('gsap')
+        .then(({ gsap }) => {
+          if (unmounted.current) return;
+          tweenRef.current = gsap.to(load.current, {
+            value: 1,
+            duration: LOAD_SECONDS,
+            ease: 'power3.out',
+            onUpdate: () => drawRef.current?.(),
+          });
+        })
+        .catch(() => {
+          // If GSAP fails, show the load step finished rather than not at all.
+          load.current.value = 1;
+          drawRef.current?.();
+        });
+    }
 
     return () => {
-      cancelled = true;
-      tween?.kill();
+      if (drawRef.current === draw) drawRef.current = null;
       cancelAnimationFrame(raf);
       cancelAnimationFrame(smoothRaf);
       window.removeEventListener('scroll', onScroll);

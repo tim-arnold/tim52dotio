@@ -201,15 +201,50 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     expect(boxesShown(late)).not.toContain(0);
     // Scrolling back up redraws box 1.
     expect((await settle(150)).header.slice(0, 2)).toEqual([1, 1]);
-    // Nothing visible sits over the rows' text.
-    const overlap = await page.evaluate(() => {
-      const first = document.getElementById('service-rows')!.firstElementChild!.getBoundingClientRect();
-      return Array.from(document.querySelectorAll<SVGPathElement>('svg[data-services-diagram] g[data-part="chain"] path')).some(
-        (p) => p.getBoundingClientRect().left < first.right,
-      );
-    });
-    expect(overlap).toBe(false);
   });
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1920, 1080],
+  ] as const) {
+    test(`/services diagram never draws over row text at ${width}x${height}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height });
+      await page.goto('/services');
+      await expect(page.locator('svg[data-services-diagram]')).toHaveCount(1);
+      const [from, to] = await page.evaluate(() => {
+        const rows = document.getElementById('service-rows')!;
+        const top = rows.getBoundingClientRect().top + window.scrollY;
+        return [top - innerHeight, top + rows.offsetHeight];
+      });
+      for (let y = from; y <= to; y += 150) {
+        await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
+        await page.waitForTimeout(1800); // let drafting smoothing settle
+        const hit = await page.evaluate(() => {
+          // The same text measurement the component uses: every line box of row text.
+          const lines: DOMRect[] = [];
+          const walker = document.createTreeWalker(document.getElementById('service-rows')!, NodeFilter.SHOW_TEXT);
+          const range = document.createRange();
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (!n.textContent?.trim()) continue;
+            range.selectNodeContents(n);
+            lines.push(...Array.from(range.getClientRects()));
+          }
+          const paths = Array.from(document.querySelectorAll<SVGPathElement>('svg[data-services-diagram] path'));
+          for (const path of paths) {
+            if (path.style.opacity === '0') continue;
+            const box = path.getBoundingClientRect();
+            const over = lines.find(
+              (l) => box.left < l.right && box.right > l.left && box.top < l.bottom && box.bottom > l.top,
+            );
+            if (over) return { path: path.getAttribute('d'), line: [over.left, over.top, over.right, over.bottom] };
+          }
+          return null;
+        });
+        expect(hit, `at scroll ${y}`).toBeNull();
+      }
+    });
+  }
 
   test('/services diagram clears out as the contact section arrives', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

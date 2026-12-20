@@ -1,6 +1,7 @@
 import { servicesIntroDrawing } from '@/components/draft/drawings';
 import {
   INTRO_RETRACT_LEAD,
+  introRetractWindows,
   introProgress,
   introRetract,
   retractFrame,
@@ -32,7 +33,8 @@ describe('services diagram: header retraction', () => {
   });
 
   it('box 1 is fully drawn before the un-draw, fully gone after it, and back on rewind', () => {
-    const windows = { box1: [0, 0.55], connector: [0.45, 1] } as const;
+    const [box1Window, connectorWindow] = introRetractWindows(false);
+    const windows = { box1: box1Window!, connector: connectorWindow! };
     const before = retractFrame(box1, 1, 0, windows.box1, 'end');
     expect(before.visible).toBe(true);
     expect(before.drawn).toBeCloseTo(before.length);
@@ -65,6 +67,27 @@ describe('services diagram: header retraction', () => {
     // The connector is 9 cells long (6 across, 3 down): halfway is 126px along the across leg from (168, 28).
     expect(line.marker[0]).toBeCloseTo(294);
     expect(line.marker[1]).toBe(28);
+  });
+
+  it('retracts box 1, the connector, then box 2 in sequence when box 2 clears', () => {
+    const [w1, w2, w3] = introRetractWindows(true);
+    expect(w1![0]).toBe(0);
+    expect(w2![0]).toBeGreaterThan(w1![0]);
+    expect(w3![0]).toBeGreaterThan(w2![0]);
+    expect(w3![1]).toBe(1);
+    // Halfway: box 1 gone, the connector partway, box 2 untouched.
+    const at = (r: number) => [
+      retractFrame(box1, 1, r, w1, 'end').drawn,
+      retractFrame(connector, 1, r, w2, 'start').drawn,
+      retractFrame(box2, 1, r, w3, 'end').drawn,
+    ];
+    const [b1, c, b2] = at(0.45);
+    expect(b1).toBe(0);
+    expect(c).toBeGreaterThan(0);
+    expect(b2).toBeCloseTo(retractFrame(box2, 1, 0, w3, 'end').length);
+    expect(at(1)).toEqual([0, 0, 0]);
+    // Box 2 stays when it doesn't need to clear.
+    expect(introRetractWindows(false)[2]).toBeNull();
   });
 
   it('a route not yet drafted stays hidden regardless of retraction', () => {

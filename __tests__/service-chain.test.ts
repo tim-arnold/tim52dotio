@@ -3,7 +3,7 @@ import { CHAIN_SEED, chainOpacity, chainState, planChain, rowWindows } from '@/c
 // Measured at 1440x900: 51 x 32 cells; the rightmost row text ends at x 1256, so with a cell of clearance
 // the chain may use columns 46 and up; the header's second box spans cells 44 to 50 with its bottom on row 10.
 const layout = { cols: 51, rows: 32, minCol: 46, anchor: { row: 10, left: 44, right: 50 }, count: 7 };
-// Measured at 1920x1080: 68 x 38 cells; row text ends at x 1500 (column 56 with clearance); box 2 spans 61 to 67.
+// Measured at 1920x1080: 68 x 38 cells; row text ends at x 1500 (column 55 with clearance); box 2 spans 61 to 67.
 const wide = { cols: 68, rows: 38, minCol: 55, anchor: { row: 10, left: 61, right: 67 }, count: 7 };
 const SEEDS = [CHAIN_SEED, 1, 7, 52, 999];
 
@@ -21,17 +21,32 @@ describe('service chain layout', () => {
   it.each(SEEDS)('seed %i: boxes and links stay right of the row text and a cell in from the viewport edge', (seed) => {
     for (const l of [layout, wide]) {
       const plan = planChain({ ...l, seed })!;
-      plan.routes.forEach((route, i) => {
-        route.points.forEach(([c, r], j) => {
+      plan.routes.forEach((route) => {
+        route.points.forEach(([c, r]) => {
           expect(Number.isInteger(c) && Number.isInteger(r)).toBe(true);
           expect(c).toBeLessThanOrEqual(l.cols - 1);
-          // Only the first link's first point sits on box 2's bottom edge, which may be over the text side.
-          if (!(i === 0 && j === 0)) expect(c).toBeGreaterThanOrEqual(l.minCol);
+          expect(c).toBeGreaterThanOrEqual(l.minCol);
         });
         expect(isOrthogonal(route.points)).toBe(true);
       });
       expect(plan.bottom).toBeLessThanOrEqual(l.rows - 1);
     }
+  });
+
+  it('starts the first link on box 2 but clear of the row text, even where box 2 reaches over the text', () => {
+    // Box 2 spanning cells 40 to 50 reaches well left of the text clearance (46).
+    for (const l of [layout, wide, { ...layout, anchor: { row: 10, left: 40, right: 50 } }]) {
+      const [first] = planChain(l)!.routes;
+      expect(first.points[0][1]).toBe(l.anchor.row);
+      expect(first.points[0][0]).toBeGreaterThanOrEqual(l.minCol);
+      expect(first.points[0][0]).toBeGreaterThan(l.anchor.left);
+      expect(first.points[0][0]).toBeLessThan(l.anchor.right);
+    }
+  });
+
+  it('shows no chain rather than start the first link over the row text', () => {
+    // Box 2 entirely left of the text clearance: no column on its bottom edge is clear of the text.
+    expect(planChain({ ...layout, anchor: { row: 10, left: 38, right: 45 } })).toBeNull();
   });
 
   it('starts on the second header box and links each box to the last', () => {

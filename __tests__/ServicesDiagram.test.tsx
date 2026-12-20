@@ -1,6 +1,14 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ServicesDiagram from '@/components/draft/ServicesDiagram';
+
+// The load tween finishes immediately, so a test can check what happens after it.
+const mockTo = jest.fn((target: { value: number }, vars: { value: number; onUpdate?: () => void }) => {
+  target.value = vars.value;
+  vars.onUpdate?.();
+  return { kill: jest.fn() };
+});
+jest.mock('gsap', () => ({ gsap: { to: (...args: unknown[]) => mockTo(...(args as Parameters<typeof mockTo>)) } }));
 
 function setMedia({ reduce = false, wide = true } = {}) {
   window.matchMedia = jest.fn().mockImplementation((query: string) => ({
@@ -85,5 +93,32 @@ describe('ServicesDiagram', () => {
     mount();
     expect(layer()!.querySelectorAll('g[data-part="header"] path')).toHaveLength(3);
     expect(layer()!.querySelectorAll('g[data-part="chain"] path')).toHaveLength(0);
+  });
+
+  it('plays the header load once: a later re-measure does not reset it', async () => {
+    setMedia();
+    mockTo.mockClear();
+    // The rows start well below the header, so nothing has retracted at the top of the page.
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')!;
+    Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.id === 'service-rows' ? 2000 : 0;
+      },
+    });
+    mount();
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    const box1 = () => layer()!.querySelector<SVGPathElement>('g[data-part="header"] path')!;
+    // Load step done: box 1 (window 0 to 0.4 of a 0.75 load step) is fully drafted.
+    expect(Number(box1().style.strokeDashoffset)).toBe(0);
+    // A resize that changes the measured layout re-runs the drawing effect.
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 });
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(mockTo).toHaveBeenCalledTimes(1);
+    expect(Number(box1().style.strokeDashoffset)).toBe(0);
+    Object.defineProperty(HTMLElement.prototype, 'offsetTop', original);
   });
 });

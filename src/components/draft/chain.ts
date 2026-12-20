@@ -16,8 +16,8 @@ export interface ChainLayout {
   cols: number;
   rows: number;
   /**
-   * Leftmost column a box or link may use: the rightmost row text (any bullet, title, or tagline line),
-   * snapped up to a cell, plus one cell of clearance.
+   * Leftmost column a box or link may use, including the first link's start on box 2: the rightmost row
+   * text (any bullet, title, or tagline line), snapped up to a cell, plus one cell of clearance.
    */
   minCol: number;
   /** The header's second box: its bottom edge row and its left and right columns, in viewport cells. */
@@ -95,7 +95,9 @@ export function planChain({ cols, rows, minCol, anchor, count, seed = CHAIN_SEED
     const home = (x0: number) => x0 + Math.floor(width / 2);
     // The first link drops straight from box 2's bottom edge where the first box's landing is under it,
     // else it elbows (down a cell, across, down).
-    const [aLo, aHi] = [anchor.left + 1, anchor.right - 1];
+    // Box 2's bottom-edge columns the first link may start from: inside the box and clear of the row text.
+    const [aLo, aHi] = [Math.max(anchor.left + 1, minCol), anchor.right - 1];
+    if (aLo > aHi) return null;
     const firstLanding = mode.jog ? home(xs[0]) : Math.min(interior(xs[0], width)[1], Math.max(aLo, interior(xs[0], width)[0]));
     const firstStraight = firstLanding >= aLo && firstLanding <= aHi;
     const firstTop = anchor.row + (firstStraight ? 1 : 2);

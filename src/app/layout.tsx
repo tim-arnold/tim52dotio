@@ -98,8 +98,9 @@ export default function RootLayout({
       <head>
         {/* Runs before first paint: hides drawings that will be staged so the finished server-rendered
             drawing doesn't flash before it rewinds. Draft removes the class once it stages; the timer is a
-            one-time fallback that reveals the finished drawings if the app JS never runs. */}
-        <script dangerouslySetInnerHTML={{ __html: DRAFT_PENDING_SCRIPT }} />
+            one-time fallback that reveals the finished drawings if the app JS never runs.
+            data-cfasync="false" keeps Cloudflare Rocket Loader from deferring it past first paint. */}
+        <script data-cfasync="false" dangerouslySetInnerHTML={{ __html: DRAFT_PENDING_SCRIPT }} />
       </head>
       <body>
       <div className="plan-grid" aria-hidden="true" />

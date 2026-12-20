@@ -1,7 +1,6 @@
 import Draft from '@/components/draft/Draft';
-import { ABSTRACT_LOAD_STEP, abstractDrawing, SERVICES_ABSTRACT_SEED } from '@/components/draft/drawings';
-import GridPulses from '@/components/draft/GridPulses';
-import { SERVICES_PULSE_SEED } from '@/components/draft/pulses';
+import { SERVICES_INTRO_LOAD_STEP, servicesIntroDrawing } from '@/components/draft/drawings';
+import ServiceChain from '@/components/draft/ServiceChain';
 import ServiceRow from '@/components/ServiceRow';
 import { getServiceCards } from '@/lib/sanity.queries';
 import styles from './services.module.scss';
@@ -11,7 +10,7 @@ export default async function ServicesPage() {
 
   return (
     <main id="main-content" tabIndex={-1} className={styles.page}>
-      <header className={styles.intro}>
+      <header id="services-intro" className={styles.intro}>
         <div className="container">
           <p className="pill">Fractional Director of Technology</p>
           <h1 className={styles.title}>Tech leadership without the full-time salary.</h1>
@@ -22,8 +21,8 @@ export default async function ServicesPage() {
             tech that&apos;s the problem, not the people.
           </p>
           <Draft
-            drawing={abstractDrawing(SERVICES_ABSTRACT_SEED)}
-            loadStep={ABSTRACT_LOAD_STEP}
+            drawing={servicesIntroDrawing}
+            loadStep={SERVICES_INTRO_LOAD_STEP}
             side="right"
             staticBelow={1000}
             className={styles.headerDraft}
@@ -36,9 +35,11 @@ export default async function ServicesPage() {
           {services.map((service, index) => (
             <ServiceRow key={service._id} service={service} index={index} />
           ))}
-          {/* Rows are bare text, so pulses stay in the side margins and never cross behind them. */}
-          <GridPulses targetId="service-rows" seed={SERVICES_PULSE_SEED} crossings={false} />
         </section>
+      )}
+      {services.length > 0 && (
+        // From the header's second box, a chain of small boxes drafts down the right margin, one per row.
+        <ServiceChain introId="services-intro" rowsId="service-rows" />
       )}
     </main>
   );

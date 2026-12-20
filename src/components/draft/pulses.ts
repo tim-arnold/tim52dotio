@@ -7,8 +7,6 @@ import { mulberry32 } from './drawings/abstract';
    once. Entirely scroll-linked; nothing runs on a timer. */
 
 export const PULSE_SEED = 52;
-/** /services uses its own seed so its pulses differ from /portfolio's. */
-export const SERVICES_PULSE_SEED = 2001;
 /**
  * About one pulse per this many px of the card grid's scroll range. Windows are a fixed number of steps
  * long, so this also sets how much scroll each pulse takes to draft (180px slowed by 15%).
@@ -48,20 +46,7 @@ export interface Pulse {
   readonly window: readonly [number, number];
 }
 
-export interface PulseOptions {
-  /**
-   * Whether pulses may run in behind the content (default true). /portfolio's cards have a background that
-   * covers them; /services rows are bare text, so there every point stays in the side margins, at least one
-   * cell short of the content edge.
-   */
-  crossings?: boolean;
-}
-
-export function generatePulses(
-  seed: number,
-  { cols, rows, rangeStart, rangeEnd, content }: PulseLayout,
-  { crossings = true }: PulseOptions = {},
-): Pulse[] {
+export function generatePulses(seed: number, { cols, rows, rangeStart, rangeEnd, content }: PulseLayout): Pulse[] {
   const random = mulberry32(seed);
   const int = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
   const range = rangeEnd - rangeStart;
@@ -75,31 +60,22 @@ export function generatePulses(
   const maxCol = cols - 1;
   // Side margins, at least one cell wide so a start has somewhere to sit.
   const [contentLeft, contentRight] = content ?? [2, cols - 2];
-  const leftMargin: [number, number] = crossings
-    ? [minCol, Math.max(minCol + 1, Math.min(contentLeft, maxCol))]
-    : [minCol, contentLeft - 1];
-  const rightMargin: [number, number] = crossings
-    ? [Math.min(maxCol - 1, Math.max(minCol, contentRight)), maxCol]
-    : [contentRight + 1, maxCol];
+  const leftMargin: [number, number] = [minCol, Math.max(minCol + 1, Math.min(contentLeft, maxCol))];
+  const rightMargin: [number, number] = [Math.min(maxCol - 1, Math.max(minCol, contentRight)), maxCol];
   const bottomRow = rows - 1;
-  // Without crossings a margin may be too narrow to hold a pulse; use only the ones that fit.
-  const leftFits = leftMargin[1] >= leftMargin[0];
-  const rightFits = rightMargin[1] >= rightMargin[0];
-  if (!leftFits && !rightFits) return [];
 
   const pulses: Pulse[] = [];
   // Alternate sides, starting from a random one.
   const firstLeft = random() < 0.5;
   for (let i = 0; i < count; i++) {
-    const alternate = (i % 2 === 0) === firstLeft;
-    const left = leftFits && rightFits ? alternate : leftFits;
+    const left = (i % 2 === 0) === firstLeft;
     const [lo, hi] = left ? leftMargin : rightMargin;
     const inward = left ? 1 : -1;
 
     // Start toward the margin's inner edge (beside the cards) when it's wide enough, so a run back toward
     // the page edge fits. The inner edge is `hi` for the left margin and `lo` for the right.
     const wide = hi - lo >= 3;
-    let c = !crossings ? int(lo, hi) : left ? int(wide ? lo + 3 : lo, hi) : int(lo, wide ? hi - 3 : hi);
+    let c = left ? int(wide ? lo + 3 : lo, hi) : int(lo, wide ? hi - 3 : hi);
     let r = int(TOP_ROW, bottomRow);
     const points: GridPoint[] = [[c, r]];
     let down = r < (TOP_ROW + bottomRow) / 2;
@@ -110,7 +86,7 @@ export function generatePulses(
       if (seg % 2 === 0) {
         // Up or down, turning back at the top or bottom edge: 4 to 8 cells in a margin, and a briefer
         // 2 to 4 behind the cards.
-        const inMargin = !crossings || c <= contentLeft || c >= contentRight;
+        const inMargin = c <= contentLeft || c >= contentRight;
         const length = inMargin ? int(4, 8) : int(2, 4);
         let next = down ? r + length : r - length;
         if (next > bottomRow || next < TOP_ROW) {
@@ -118,13 +94,6 @@ export function generatePulses(
           next = down ? Math.min(bottomRow, r + length) : Math.max(TOP_ROW, r - length);
         }
         r = next;
-      } else if (!crossings) {
-        // Across up to 3 to 7 cells, either way, but never out of the margin; stop if it has no room.
-        const room = (d: number) => (d > 0 ? hi - c : c - lo);
-        let dir = random() < 0.5 ? 1 : -1;
-        if (room(dir) < 1) dir = -dir;
-        if (room(dir) < 1) break;
-        c += dir * Math.min(int(3, 7), room(dir));
       } else {
         // Across 3 to 7 cells: in behind the cards, or back toward the page edge when there's room.
         let length = int(3, 7);

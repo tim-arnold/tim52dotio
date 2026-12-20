@@ -8,6 +8,7 @@ import {
   contactDrawing,
   heroDrawing,
   servicesDrawing,
+  servicesIntroDrawing,
   workDrawing,
 } from '@/components/draft/drawings';
 
@@ -18,6 +19,7 @@ const all: Record<string, Drawing> = {
   chat: chatDrawing,
   contact: contactDrawing,
   abstract: abstractDrawing(),
+  servicesIntro: servicesIntroDrawing,
 };
 
 describe.each(Object.entries(all))('%s drawing', (_name, drawing) => {

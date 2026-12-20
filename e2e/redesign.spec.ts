@@ -145,47 +145,82 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     await expect(page.locator('html')).not.toHaveClass(/draft-pending/);
   });
 
-  test('/services stages a header drawing and shows grid pulses beside the rows at 1440', async ({ page }) => {
+  test('/services stages its header boxes and grows a margin chain through the rows at 1440', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/services');
-    // The header drawing and the contact drawing are staged.
+    // The header boxes and the contact drawing are staged.
     await expect(page.locator('body > svg[data-draft]')).toHaveCount(2);
     await expect(page.locator('body > svg[data-draft]').first()).toHaveCSS('position', 'fixed');
-    const pulses = page.locator('svg[data-grid-pulses]');
-    await expect(pulses).toHaveCount(1);
-    const result = await page.evaluate(async () => {
-      const rows = document.getElementById('service-rows')!;
-      const first = rows.firstElementChild!.getBoundingClientRect();
-      const top = rows.getBoundingClientRect().top + window.scrollY;
-      let seen = false;
-      let crossed = false;
-      for (let y = top - innerHeight / 2; y < top + rows.offsetHeight; y += 40) {
-        window.scrollTo({ top: y, behavior: 'instant' });
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        for (const g of document.querySelectorAll<SVGGElement>('svg[data-grid-pulses] g > g')) {
-          if (Number(getComputedStyle(g).opacity) === 0) continue;
-          seen = true;
-          const box = g.querySelector('path')!.getBoundingClientRect();
-          // Never inside the rows' columns.
-          if (box.right > first.left && box.left < first.right) crossed = true;
-        }
+    const chain = page.locator('svg[data-service-chain]');
+    await expect(chain).toHaveCount(1);
+    await expect(chain).toHaveCSS('position', 'fixed');
+
+    // Share of the chain's stroke length drawn, once smoothing settles.
+    const drawn = async (y: number) => {
+      await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
+      let previous = -1;
+      for (let i = 0; i < 40; i++) {
+        await page.waitForTimeout(150);
+        const value = await chain.evaluate((svg) => {
+          const paths = Array.from(svg.querySelectorAll('path'));
+          const total = paths.reduce((sum, p) => sum + Number(p.style.strokeDasharray), 0);
+          const left = paths.reduce((sum, p) => sum + Number(p.style.strokeDashoffset), 0);
+          return 1 - left / total;
+        });
+        if (value === previous) return value;
+        previous = value;
       }
-      return { seen, crossed };
+      return previous;
+    };
+    const rowsTop = await page.evaluate(
+      () => document.getElementById('service-rows')!.getBoundingClientRect().top + window.scrollY,
+    );
+    const early = await drawn(rowsTop - 600);
+    const middle = await drawn(rowsTop + 300);
+    const late = await drawn(rowsTop + 900);
+    expect(early).toBeLessThan(middle);
+    expect(middle).toBeLessThan(late);
+    // Scrolling back rewinds.
+    expect(await drawn(rowsTop - 600)).toBeCloseTo(early, 2);
+    // Never over the rows: every chain box is right of the rows' content.
+    const overlap = await page.evaluate(() => {
+      const rows = document.getElementById('service-rows')!.firstElementChild!.getBoundingClientRect();
+      return Array.from(document.querySelectorAll('svg[data-service-chain] path')).some(
+        (p) => p.getBoundingClientRect().left < rows.right,
+      );
     });
-    expect(result).toEqual({ seen: true, crossed: false });
+    expect(overlap).toBe(false);
   });
 
-  test('/services has no grid pulses at 375 or under reduced motion', async ({ page }) => {
+  test('/services chain fades out as the contact section arrives', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/services');
+    const chain = page.locator('svg[data-service-chain]');
+    await expect(chain).toHaveCount(1);
+    await page.evaluate(() => {
+      const rows = document.getElementById('service-rows')!;
+      window.scrollTo({ top: rows.getBoundingClientRect().top + window.scrollY + rows.offsetHeight / 2, behavior: 'instant' });
+    });
+    await expect.poll(() => chain.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
+    await page.evaluate(() => {
+      const contact = document.getElementById('contact')!;
+      window.scrollTo({ top: contact.getBoundingClientRect().top + window.scrollY - 60, behavior: 'instant' });
+    });
+    await expect.poll(() => chain.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(0.05);
+  });
+
+  test('/services has no chain at 375 or under reduced motion', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/services');
     await page.waitForTimeout(300);
-    await expect(page.locator('svg[data-grid-pulses]')).toHaveCount(0);
+    await expect(page.locator('svg[data-service-chain]')).toHaveCount(0);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/services');
     await page.waitForTimeout(300);
-    await expect(page.locator('svg[data-grid-pulses]')).toHaveCount(0);
+    await expect(page.locator('svg[data-service-chain]')).toHaveCount(0);
+    await expect(page.locator('#services-intro svg[data-draft]')).toBeVisible();
   });
 
   test('at 375 wide, drawings stay inline', async ({ page }) => {

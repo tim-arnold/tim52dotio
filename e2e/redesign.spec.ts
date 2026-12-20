@@ -160,3 +160,108 @@ test.describe('fixed plan-paper grid and staged drawings', () => {
     expect(await positions(page)).not.toContain('fixed');
   });
 });
+
+test.describe('every page navigation lands at the top of the new page', () => {
+  const VIEWPORTS = [
+    { name: '1440x900', width: 1440, height: 900 },
+    { name: '375x812', width: 375, height: 812 },
+  ] as const;
+
+  async function scrollPartway(page: Page) {
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight * 0.6, behavior: 'instant' }));
+    await page.waitForTimeout(100);
+  }
+
+  async function openMobileMenuIfPresent(page: Page) {
+    const toggle = page.getByRole('button', { name: /Open menu/ });
+    if (await toggle.isVisible()) await toggle.click();
+  }
+
+  for (const vp of VIEWPORTS) {
+    test.describe(vp.name, () => {
+      test.use({ viewport: { width: vp.width, height: vp.height } });
+
+      test('nav Work link lands at the top', async ({ page }) => {
+        await page.goto('/');
+        await scrollPartway(page);
+        await openMobileMenuIfPresent(page);
+        await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Work' }).click();
+        await page.waitForURL('**/portfolio');
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      });
+
+      test('nav Services link lands at the top', async ({ page }) => {
+        await page.goto('/');
+        await scrollPartway(page);
+        await openMobileMenuIfPresent(page);
+        await page
+          .getByRole('navigation', { name: 'Main navigation' })
+          .getByRole('link', { name: 'Services' })
+          .click();
+        await page.waitForURL('**/services');
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      });
+
+      test('wordmark/home link lands at the top', async ({ page }) => {
+        await page.goto('/portfolio');
+        await scrollPartway(page);
+        await page.locator('a[href="/"]').first().click();
+        await page.waitForURL(/\/$/);
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      });
+
+      test('/services#slug deep link lands on that row, not the top', async ({ page }) => {
+        await page.goto('/');
+        await scrollPartway(page);
+        const first = page.locator('#services a[href^="/services#"]').first();
+        const href = await first.getAttribute('href');
+        await first.click();
+        await page.waitForURL(new RegExp(`${href!.replace('#', '\\#')}$`));
+        const slug = href!.split('#')[1];
+        await expect(page.locator(`#${slug}`)).toBeInViewport();
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      });
+
+      test('same-page #contact link still scrolls to the contact section', async ({ page }) => {
+        await page.goto('/');
+        await page.getByRole('link', { name: /Start a conversation/ }).click();
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+        await expect(page.locator('#contact')).toBeInViewport();
+      });
+
+      test('back button restores roughly the previous scroll position, not the top', async ({ page }) => {
+        // Exact pixel parity isn't the contract here: the browser's own history scroll restoration is
+        // what's being left alone (not forced to 0), and content layout can shift slightly (drawings
+        // re-measuring, fonts) between leaving and returning to the page. What matters is that back
+        // navigation is not caught by our "jump to top" correction and lands substantially back where
+        // the person was, not at scrollY 0.
+        await page.goto('/');
+        await scrollPartway(page);
+        const before = await page.evaluate(() => Math.round(window.scrollY));
+        await openMobileMenuIfPresent(page);
+        await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Work' }).click();
+        await page.waitForURL('**/portfolio');
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        await page.goBack();
+        await page.waitForURL(/\/$/);
+        await page.waitForTimeout(300);
+        const after = await page.evaluate(() => Math.round(window.scrollY));
+        expect(after).toBeGreaterThan(before * 0.3);
+      });
+    });
+  }
+
+  test('hero drawing is back in its load state after arriving at / from another page', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/portfolio');
+    await page.getByRole('link', { name: 'tim52, home' }).click();
+    await page.waitForURL(/\/$/);
+    // Match the hero drawing by its known width (504, same as in the crossfade test above), not
+    // document position: other pages' staged drawings can still be present (portaled to <body>) while
+    // their React trees finish unmounting, so index 0 isn't reliably the hero.
+    const hero = page.locator('body > svg[data-draft][width="504"]');
+    await expect(hero).toHaveCSS('position', 'fixed');
+    await expect.poll(() => hero.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.95);
+  });
+});

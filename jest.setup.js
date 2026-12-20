@@ -40,9 +40,10 @@ global.IntersectionObserver = class IntersectionObserver {
   unobserve() {}
 }
 
-// Mock requestAnimationFrame
+// Mock requestAnimationFrame. Must return the timer id (not undefined), or
+// cancelAnimationFrame(id) below silently cancels nothing.
 global.requestAnimationFrame = (callback) => {
-  setTimeout(callback, 0)
+  return setTimeout(callback, 0)
 }
 
 global.cancelAnimationFrame = (id) => {

@@ -6,6 +6,7 @@ import ContactSection from "../components/ContactSection";
 import Footer from "../components/Footer";
 import Navigation from "../components/Navigation";
 import ScrollReveal from "../components/ScrollReveal";
+import ScrollToTop from "../components/ScrollToTop";
 import { DRAFT_PENDING } from "../components/draft/pending";
 
 const archivo = Archivo({
@@ -103,6 +104,7 @@ export default function RootLayout({
       <body>
       <div className="plan-grid" aria-hidden="true" />
       <ErrorBoundary>
+        <ScrollToTop />
         <ScrollReveal />
         <Navigation />
         {children}

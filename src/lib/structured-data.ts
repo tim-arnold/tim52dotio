@@ -10,8 +10,6 @@ export const personJsonLd = {
   email: 'tim@tim52.io',
   sameAs: [
     'https://linkedin.com/in/timarnold/',
-    'https://instagram.com/tim52pics/',
-    'https://bsky.app/profile/tim52.bsky.social',
   ],
   knowsAbout: [
     'Nonprofit Technology',

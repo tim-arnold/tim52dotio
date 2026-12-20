@@ -9,4 +9,8 @@ describe('personJsonLd', () => {
   it('lists Outright as the only named employer', () => {
     expect(personJsonLd.worksFor.map((o) => o.name)).toEqual(['Outright']);
   });
+
+  it('links only the LinkedIn profile', () => {
+    expect(personJsonLd.sameAs).toEqual(['https://linkedin.com/in/timarnold/']);
+  });
 });

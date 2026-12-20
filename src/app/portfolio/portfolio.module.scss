@@ -56,4 +56,9 @@
   @media (max-width: 767px) {
     grid-template-columns: 1fr;
   }
+
+  // 80% of ProjectCard's opaque #221f1e, so grid pulses show faintly through the cards on this page only.
+  a {
+    background: rgba(34, 31, 30, 0.8);
+  }
 }

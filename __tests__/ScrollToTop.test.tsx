@@ -49,24 +49,24 @@ describe('ScrollToTop', () => {
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
   });
 
-  it('keeps re-asserting the top across animation frames, to win against the delayed ' +
-    "browser focus-scroll that nudges the page out from under the fixed header", async () => {
+  it('issues a second, corrective jump two animation frames later, to win against the ' +
+    'delayed browser focus-scroll that nudges the page out from under the fixed header', async () => {
     const { rerender } = render(<ScrollToTop />);
     pathname = '/portfolio';
     rerender(<ScrollToTop />);
-    const callsAfterFirstTick = (window.scrollTo as jest.Mock).mock.calls.length;
-    expect(callsAfterFirstTick).toBeGreaterThan(0);
+    expect((window.scrollTo as jest.Mock).mock.calls.length).toBe(1);
     await new Promise((r) => setTimeout(r, 50));
-    expect((window.scrollTo as jest.Mock).mock.calls.length).toBeGreaterThan(callsAfterFirstTick);
+    expect((window.scrollTo as jest.Mock).mock.calls.length).toBe(2);
+    expect(window.scrollTo).toHaveBeenNthCalledWith(2, { top: 0, left: 0, behavior: 'instant' });
   });
 
-  it('stops re-asserting the top as soon as the person scrolls on their own', async () => {
+  it('skips the corrective jump if the person scrolls on their own first', async () => {
     const { rerender } = render(<ScrollToTop />);
     pathname = '/portfolio';
     rerender(<ScrollToTop />);
+    expect((window.scrollTo as jest.Mock).mock.calls.length).toBe(1);
     window.dispatchEvent(new Event('wheel'));
-    const callsAfterCancel = (window.scrollTo as jest.Mock).mock.calls.length;
     await new Promise((r) => setTimeout(r, 50));
-    expect((window.scrollTo as jest.Mock).mock.calls.length).toBe(callsAfterCancel);
+    expect((window.scrollTo as jest.Mock).mock.calls.length).toBe(1);
   });
 });

@@ -6,25 +6,38 @@ import { usePathname } from 'next/navigation';
 /**
  * Next's default scroll restoration only jumps to the new page when the target segment isn't
  * already in the viewport, and it ignores sticky/fixed elements such as the header, so a click from
- * partway down one page can land partway down the next. Worse: once we force the jump ourselves,
- * Next still calls `.focus()` on the new page's root (for a11y, so screen readers announce it), and
- * the browser's own focus handling then nudges the scroll back down over the next few frames to pull
- * the focused element out from under the fixed header, landing a header's-height below the top. That
- * nudge isn't driven by a JS API we can intercept (no `scrollIntoView` call, no `scrollTop` set we can
- * observe); it's internal to the browser's focus handling. So this re-asserts scrollY 0 on every
- * animation frame for a short window after each cross-page navigation, which wins the race regardless
- * of how the browser schedules its correction, while leaving three cases alone:
+ * partway down one page can land partway down the next.
+ *
+ * Forcing a `scrollTo(0,0)` here isn't enough by itself. Immediately after this effect runs, Next's
+ * router calls `.focus()` on the new page's root (`<main tabIndex={-1}>`, for a11y, so screen readers
+ * announce the new page) — and the browser's own focus handling then scrolls the page to pull that
+ * focused element out from under the fixed header, landing a header's-height below the top instead of
+ * at 0. Traced with monkey-patched `scrollTo`/`scrollIntoView`/`scrollTop` and confirmed by disabling
+ * `focus()` outright (which keeps scrollY at 0): this isn't a call we can see or intercept at the JS
+ * level (no `scrollIntoView()` call, no `scrollTop` assignment observed) — it's internal to the
+ * browser, and it's animated by this site's global `scroll-behavior: smooth` (confirmed by forcing
+ * `scroll-behavior: auto`, which made the drift disappear entirely).
+ *
+ * So instead of fighting it synchronously, this issues the first jump immediately (so the very first
+ * paint is already at the top), then one more corrective jump two animation frames later. By then,
+ * Next's `.focus()` call has already happened (same task) and its scroll animation is underway; our
+ * explicit `scrollTo(..., { behavior: 'instant' })` interrupts that in-flight animation and re-pins the
+ * page at 0 for good — an explicit scroll call always wins over an in-progress smooth one. Confirmed
+ * empirically (traced with performance marks) that a single corrective call one frame after the focus
+ * call is enough; two frames is used here for margin on slower devices, without resorting to a longer
+ * fixed-length polling loop.
+ *
+ * Left alone:
  *   - same-page hash links (e.g. "#contact"): the pathname doesn't change, so this never runs.
  *   - cross-page links with a hash (e.g. "/services#consulting"): Next scrolls to that element itself.
- *   - a real scroll/key/touch from the person during that window cancels the correction immediately,
- *     so it never fights a user who starts scrolling right after the page changes.
- * Back/forward navigation is detected via a `popstate` listener and left to the browser's native
- * scroll restoration. This is a heuristic: it assumes our `popstate` listener (registered once, on
- * mount) fires before the pathname-change effect below for the same navigation, which holds in
+ *   - a real scroll/key/touch from the person before the corrective frame cancels it, so this never
+ *     fights someone who starts scrolling right after the page changes.
+ * Back/forward navigation is detected via a `popstate` listener and left entirely to the browser's
+ * native scroll restoration. This is a heuristic: it assumes our `popstate` listener (registered once,
+ * on mount) fires before the pathname-change effect below for the same navigation, which holds in
  * practice but isn't guaranteed by the DOM spec. Mounted high in the layout, before `{children}`, and
- * using a layout effect, so the first correction runs before any page content measures `window.scrollY`.
+ * using a layout effect, so the first jump runs before any page content measures `window.scrollY`.
  */
-const CORRECTION_FRAMES = 24;
 const CANCEL_EVENTS = ['wheel', 'touchstart', 'keydown'] as const;
 
 export default function ScrollToTop() {
@@ -51,7 +64,6 @@ export default function ScrollToTop() {
     if (wasPopState) return;
     if (window.location.hash) return;
 
-    let frame = 0;
     let raf = 0;
 
     const stop = () => {
@@ -59,18 +71,16 @@ export default function ScrollToTop() {
       for (const event of CANCEL_EVENTS) window.removeEventListener(event, stop);
     };
 
-    const tick = () => {
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-      frame += 1;
-      if (frame < CORRECTION_FRAMES) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        stop();
-      }
-    };
-
     for (const event of CANCEL_EVENTS) window.addEventListener(event, stop, { passive: true });
-    tick();
+
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+
+    raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        stop();
+      });
+    });
 
     return stop;
   }, [pathname]);

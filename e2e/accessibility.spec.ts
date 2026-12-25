@@ -25,7 +25,8 @@ for (const path of PAGES) {
   });
 }
 
-test('home has no WCAG 2.2 AA axe violations with the project modal open', async ({ page }) => {
+// Selected work is off the home page for now (see SelectedWork.tsx); unskip if it comes back.
+test.skip('home has no WCAG 2.2 AA axe violations with the project modal open', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await page.getByRole('region', { name: 'Projects' }).getByRole('group').first().getByRole('button').click();

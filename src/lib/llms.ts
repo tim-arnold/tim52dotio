@@ -38,7 +38,7 @@ export function buildLlmsTxt(services: ServiceCard[], projects: Project[]): stri
     '',
     '## Pages',
     '',
-    `- [Home](${SITE}/): About, services summary, selected work, and an AI assistant that answers questions about working with Tim`,
+    `- [Home](${SITE}/): About, services summary, organizations Tim has worked with, and an AI assistant that answers questions about working with Tim`,
     `- [Services](${SITE}/services): Full service descriptions`,
     '',
     '## Optional',

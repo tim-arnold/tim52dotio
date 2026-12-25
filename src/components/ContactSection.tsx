@@ -13,7 +13,7 @@ export default function ContactSection() {
           </h2>
           <p className={styles.pitch}>
             Whether you need someone to lead your tech team, build your website, audit what you have, or figure out what
-            to replace, I can help.
+            to replace, Tim can help.
           </p>
           <p className={styles.availability}>Currently available for fractional and project work.</p>
           <p className={styles.email}>

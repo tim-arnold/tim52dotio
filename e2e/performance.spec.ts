@@ -23,9 +23,10 @@ test('every image has alt text', async ({ page }) => {
   for (const img of await page.locator('img').all()) {
     await expect(img).toHaveAttribute('alt', /.*/);
   }
-  // The project modal's screenshot carries real alt text from Sanity.
-  await page.getByRole('region', { name: 'Projects' }).getByRole('group').first().getByRole('button').click();
-  await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('alt', /.+/);
+  // Client logos are content, so their alt text can't be empty.
+  const logos = await page.locator('#work img').all();
+  expect(logos.length).toBeGreaterThan(0);
+  for (const logo of logos) await expect(logo).toHaveAttribute('alt', /.+/);
 });
 
 test('manifest is served with the new theme', async ({ page, request }) => {

@@ -4,6 +4,7 @@ import WorkCarousel from '@/components/WorkCarousel';
 import type { Project } from '@/lib/sanity.queries';
 import styles from '@/styles/components/home.module.scss';
 
+// Off the home page for now (ClientLogos took its place); kept so it can come back.
 export default function SelectedWork({ projects }: { projects: Project[] }) {
   if (projects.length === 0) return null;
   return (

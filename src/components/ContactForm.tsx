@@ -276,13 +276,13 @@ export default function ContactForm({ className }: ContactFormProps) {
             
             {submitStatus === 'success' && (
                 <div className={styles.successMessage} role="alert">
-                    Thanks for your message! I&apos;ll get back to you soon.
+                    Thanks for your message! Tim will get back to you soon.
                 </div>
             )}
             
             {submitStatus === 'error' && (
                 <div className={styles.errorMessage} role="alert">
-                    Something went wrong. Please try again or email me directly at tim@tim52.io
+                    Something went wrong. Please try again or email tim@tim52.io directly.
                 </div>
             )}
 

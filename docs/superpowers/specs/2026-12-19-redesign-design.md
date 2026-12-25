@@ -145,7 +145,7 @@ Shapes are fixed by concept; exact coordinates are finalized during implementati
 
 - **Services:** four boxes joined by connectors.
 - **Selected work:** three offset browser frames.
-- **Ask about working with me:** two speech-bubble outlines.
+- **Ask about working with Tim:** two speech-bubble outlines.
 - **Contact:** an envelope.
 
 ### Fallbacks
@@ -164,16 +164,16 @@ Shapes are fixed by concept; exact coordinates are finalized during implementati
 
 - Skip link, then the wordmark (home link) on the left and a LinkedIn logo link on the right, in a `<nav aria-label="Social">`. LinkedIn is the only social link (Bluesky and Instagram were dropped). The logo is the inline "in" mark, 22px, one color via `currentColor`: `--fg`, `--accent` on hover and focus, with the global emerald focus ring. The SVG is `aria-hidden` and `focusable="false"`; the link's accessible name is "LinkedIn (opens in a new tab)". Its target is 36px square (WCAG 2.2 2.5.8 asks for 24). The same shared list (`src/lib/social.ts`, rendered by `SocialLinks.tsx`) also appears in the footer, with the same logo.
 - No page links in the header, so there is no hamburger menu. The logo stays on one row beside the wordmark at every width, down to 375px.
-- Pages are reached from the home page: the services summary links to `/services` ("All services →") and each service row, and Selected work is on the home page itself.
+- Pages are reached from the home page: the services summary links to `/services` ("All services →") and each service row, and the client logos are on the home page itself.
 - Remove the Code Samples link.
 
 ### Home sections, in order
 
 1. **Hero**: pill "Nonprofit tech since 2001"; H1 "Technology that works for your mission."; one-line lead; "Start a conversation ↓" button to `#contact`; hero `<Draft>` on the right; plan-paper grid background masked to fade in from the right.
-2. **About + stats**: two columns. Left: large statement and a condensed version of the current bio, with photo (`/images/tim52.webp`). Right: stats **20+** Years, **3** Agencies, **99.9%\*** Nonprofit, footnote "\* The other 0.1% keeps the lights on."
-3. **Services summary**: every published Sanity service card as a compact card (title + tagline), each linking to `/services#<slug>`, then an "All services →" link to `/services`. Services `<Draft>`.
-4. **Selected work**: a carousel of every published project by Sanity `order` (see "Selected work carousel and project modal" below). Work `<Draft>`.
-5. **Ask about working with me**: `AskAI` rendered directly (no tabs), privacy notice retained. Chat `<Draft>`.
+2. **About + stats**: two columns, no photo or drawing. Left: large statement and a condensed third-person bio. Right: large stats, stacked from 1024px up and in a row below the bio on smaller screens: **20+** Years, **3** Agencies, **99.9%\*** Nonprofit, footnote "\* The other 0.1% keeps the lights on."
+3. **Services summary**: every published Sanity service card except Nonprofit Specialization (`/services` only) as a compact card (title + tagline), each linking to `/services#<slug>`, then an "All services →" link to `/services`. Services `<Draft>`.
+4. **Client logos** (`#work`): "Organizations Tim has worked with", ten one-color logos in a static grid on a solid `--bg` band, so neighboring drawings never show behind them. Replaced Selected work, which is off the page for now but kept in code: a carousel of every published project by Sanity `order` (see "Selected work carousel and project modal" below). Work `<Draft>`.
+5. **Ask about working with Tim**: `AskAI` rendered directly (no tabs), privacy notice retained. Chat `<Draft>`.
 6. **Contact** (lives in the root layout, closes every page): left column pitch, `tim@tim52.io`, "Currently available for fractional and project work."; right column the existing `ContactForm` restyled, logic and Cloudflare function unchanged. Contact `<Draft>`.
 7. **Footer**: copyright and the LinkedIn logo link (the same shared list as the header).
 
@@ -261,7 +261,7 @@ No schema change: `tagline` and `slug` already exist, and all six currently publ
 
 ### `AskAI` UI
 
-- Section heading "Ask about working with me."
+- Section heading "Ask about working with Tim."
 - Client-oriented suggested questions, e.g. "What does a fractional technology director do for a nonprofit?", "Have you worked with advocacy organizations?", "What happens in a website audit?"
 - Input accessible label "Ask a question about working with Tim."
 - Rate limiting and privacy notice unchanged.

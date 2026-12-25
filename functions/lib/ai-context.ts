@@ -169,8 +169,10 @@ A partial list of clients and organizations Tim has supported throughout his car
 - Center for Applied Linguistics
 - Commonwealth Fund
 - Everytown for Gun Safety
+- Feeding America
 - Foundation Center
 - Heifer International
+- Human Rights Watch
 - INOVA
 - League of Women Voters
 - Moms Demand Action

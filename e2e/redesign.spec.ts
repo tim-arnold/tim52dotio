@@ -384,7 +384,8 @@ test.describe('every page navigation lands at the top of the new page', () => {
   });
 });
 
-test.describe('home work carousel and project modal', () => {
+// Selected work is off the home page for now (see SelectedWork.tsx); unskip if it comes back.
+test.describe.skip('home work carousel and project modal', () => {
   const carousel = (page: Page) => page.getByRole('region', { name: 'Projects' });
   const track = (page: Page) => page.locator('#work-track');
 

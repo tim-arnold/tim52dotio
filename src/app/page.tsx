@@ -1,14 +1,14 @@
 import ConsoleMessage from '@/components/ConsoleMessage';
 import AboutStats from '@/components/home/AboutStats';
 import AskSection from '@/components/home/AskSection';
+import ClientLogos from '@/components/home/ClientLogos';
 import Hero from '@/components/home/Hero';
-import SelectedWork from '@/components/home/SelectedWork';
 import ServicesSummary from '@/components/home/ServicesSummary';
-import { getProjects, getServiceCards } from '@/lib/sanity.queries';
+import { getServiceCards } from '@/lib/sanity.queries';
 import { personJsonLd } from '@/lib/structured-data';
 
 export default async function Home() {
-  const [services, projects] = await Promise.all([getServiceCards(), getProjects()]);
+  const services = await getServiceCards();
 
   return (
     <>
@@ -18,7 +18,7 @@ export default async function Home() {
         <Hero />
         <AboutStats />
         <ServicesSummary services={services} />
-        <SelectedWork projects={projects} />
+        <ClientLogos />
         <AskSection />
       </main>
     </>

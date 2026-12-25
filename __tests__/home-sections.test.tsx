@@ -1,5 +1,8 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import AboutStats from '@/components/home/AboutStats';
+import ClientLogos from '@/components/home/ClientLogos';
 import Hero from '@/components/home/Hero';
 import SelectedWork from '@/components/home/SelectedWork';
 import ServicesSummary from '@/components/home/ServicesSummary';
@@ -49,7 +52,7 @@ describe('AboutStats', () => {
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(screen.getByText('99.9%')).toBeInTheDocument();
     expect(screen.getByText("* We can't all be perfect all the time.")).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Tim Arnold' })).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 });
 
@@ -61,8 +64,15 @@ describe('ServicesSummary', () => {
 
   it('deep-links each service card to its services page row', () => {
     render(<ServicesSummary services={[service]} />);
-    expect(screen.getByRole('heading', { level: 2, name: 'How I can help' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'How Tim can help' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Website Audits/ })).toHaveAttribute('href', '/services#website-audits');
+  });
+
+  it('leaves out nonprofit specialization, which only shows on /services', () => {
+    const hidden = { ...service, _id: 's2', title: 'Nonprofit Specialization', slug: { current: 'nonprofit-specialization' } };
+    render(<ServicesSummary services={[service, hidden]} />);
+    expect(screen.getByRole('link', { name: /Website Audits/ })).toBeInTheDocument();
+    expect(screen.queryByText('Nonprofit Specialization')).not.toBeInTheDocument();
   });
 
   it('links to all services', () => {
@@ -70,6 +80,19 @@ describe('ServicesSummary', () => {
     const link = screen.getByRole('link', { name: 'All services' });
     expect(link).toHaveAttribute('href', '/services');
     expect(link.querySelector('[aria-hidden="true"]')).toHaveTextContent('→');
+  });
+});
+
+describe('ClientLogos', () => {
+  it('names every organization and keeps the #work anchor', () => {
+    render(<ClientLogos />);
+    expect(screen.getByRole('region', { name: 'Organizations Tim has worked with' })).toHaveAttribute('id', 'work');
+    const logos = screen.getAllByRole('img');
+    expect(logos).toHaveLength(10);
+    logos.forEach((logo) => {
+      expect(logo).toHaveAccessibleName();
+      expect(existsSync(join(process.cwd(), 'public', logo.getAttribute('src')!))).toBe(true);
+    });
   });
 });
 

@@ -9,10 +9,10 @@ export default function AskSection() {
       <div className={`container ${styles.split} ${styles.reverse}`}>
         <div className={styles.askColumn}>
           <h2 id="ask-heading" className={styles.sectionHeading}>
-            Ask about working with me
+            Ask about working with Tim
           </h2>
           <p className={styles.sectionLead}>
-            Curious how a fractional engagement works, or whether I&apos;ve done something like your project before? Ask.
+            Curious how a fractional engagement works, or whether Tim has done something like your project before? Ask.
           </p>
           <AskAI />
           <p className={styles.privacy}>

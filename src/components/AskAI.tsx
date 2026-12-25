@@ -66,17 +66,12 @@ export default function AskAI({ className }: AskAIProps) {
     }
   }, [messages, scrollContainerToTop, scrollChatToLastMessage]);
 
-  // Restore focus to the input once loading finishes and it's no longer disabled.
-  // Skip the initial mount so the input isn't focused on page load.
-  const isFirstRender = useRef(true);
+  // Restore focus to the input once loading finishes and it's no longer disabled. Tracks the loading
+  // transition rather than the first render, so StrictMode's double effect run can't focus on page load.
+  const wasLoading = useRef(false);
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    if (!isLoading) {
-      inputRef.current?.focus();
-    }
+    if (wasLoading.current && !isLoading) inputRef.current?.focus();
+    wasLoading.current = isLoading;
   }, [isLoading]);
 
   const sendMessage = async (content: string) => {
